@@ -17,6 +17,7 @@ const moph_refer_1 = require("../../middleware/moph-refer");
 const authenticate_1 = require("../../middleware/authenticate");
 const utils_1 = require("../../utils/utils");
 var fs = require('fs');
+const ip = (0, utils_1.getIP)() || '127.0.0.1';
 const hcode = process.env.HOSPCODE;
 const resultText = 'sent_result.txt';
 const backwardMonth = process.env.NREFER_DATA_BACKWARD_MONTH;
@@ -29,33 +30,23 @@ let crontabConfig = {
     subVersion: global.appDetail?.subVersion || ''
 };
 let db;
-const processSend = async (request, reply, dbConn, config = {}) => {
+const processSend = async (dbConn, config = {}) => {
     db = dbConn;
     crontabConfig = { ...crontabConfig, ...config };
-    crontabConfig['client_ip'] = '127.0.0.1';
-    if (request) {
-        if (request.headers) {
-            crontabConfig['client_ip'] = request.headers['x-forwarded-for'] || request.headers['x-real-ip'] || request.ip || request.raw['ip'] || crontabConfig['client_ip'];
-        }
-        else {
-            crontabConfig['client_ip'] = request.ip || crontabConfig['client_ip'];
-        }
-    }
+    crontabConfig['client_ip'] = ip;
     console.log((0, moment_1.default)().format('HH:mm:ss'), `Start 'nRefer' task on PID ${process.pid}`);
     let result;
     if (crontabConfig?.service == 'ipdChecking') {
-        result = await ipdChecking(request, reply);
+        result = await ipdChecking();
     }
     else {
-        result = await sendMoph(request, reply, db);
+        result = await sendMoph(db);
     }
     console.log('-'.repeat(70));
     return result;
 };
-async function sendMoph(req, reply, db) {
+async function sendMoph(db) {
     const dateNow = (0, moment_1.default)().format('YYYY-MM-DD');
-    const reqHeaders = req.headers || {};
-    const ip = reqHeaders['x-forwarded-for'] || req.ipAddr || reqHeaders.ip || '127.0.0.1';
     sentContent = `${global.appDetail.name} v.${global.appDetail.version}-${global.appDetail.subVersion} ` +
         (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
     const resultToken = await (0, authenticate_1.getNReferToken)(ip);
@@ -731,9 +722,8 @@ async function getLabResult(db, row, sentResult) {
     }
     return rowsLabResult;
 }
-async function ipdChecking(req, res) {
+async function ipdChecking() {
     try {
-        const ip = req.headers['x-forwarded-for'] || req.ipAddr || req.ip || '127.0.0.1';
         nReferToken = await (0, authenticate_1.getNReferToken)(ip);
         if (!nReferToken) {
             return false;

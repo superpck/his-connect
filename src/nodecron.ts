@@ -66,10 +66,10 @@ function runScheduledJobs(timingSchedule: TimingSchedules, random: RandomTimes):
     // IPD checking every even hour at :56
     if (hourNow % 2 === 0 && minuteNow === 56) {
       runJob('sendNReferIPD', () =>
-        referCrontab.processSend(undefined, undefined, global.dbHIS, { ...nrefer, service: 'ipdChecking' }));
+        referCrontab.processSend(global.dbHIS, { ...nrefer, service: 'ipdChecking' }));
     }
 
-    runJob('sendNRefer', () => referCrontab.processSend(undefined, undefined, global.dbHIS, nrefer));
+    runJob('sendNRefer', () => referCrontab.processSend(global.dbHIS, nrefer));
   }
 
   const isonline = timingSchedule['isonline'];

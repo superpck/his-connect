@@ -1,9 +1,9 @@
-import moment from 'moment';
+import dayjs from 'dayjs';
 import { getErrorMessage, getTimestamp } from './helpers';
 
 interface JobState {
   isRunning: boolean;
-  lastRun?: moment.Moment;
+  lastRun?: dayjs.Dayjs;
   quiet?: boolean;
 }
 
@@ -22,7 +22,7 @@ export async function runJob(jobName: string, jobFn: () => any, quiet = false): 
   jobQueue[jobName] = { isRunning: true, quiet };
   try {
     await jobFn();
-    jobQueue[jobName] = { isRunning: false, lastRun: moment(), quiet };
+    jobQueue[jobName] = { isRunning: false, lastRun: dayjs(), quiet };
   } catch (error) {
     console.error(`${getTimestamp()} Error in job ${jobName}:`, getErrorMessage(error));
     jobQueue[jobName] = { isRunning: false, quiet };

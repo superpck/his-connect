@@ -50,9 +50,9 @@ function runScheduledJobs(timingSchedule, random) {
     const nrefer = timingSchedule['nrefer'];
     if (nrefer.autosend && minuteSinceMidnight % nrefer.minute === 0) {
         if (hourNow % 2 === 0 && minuteNow === 56) {
-            (0, jobRunner_1.runJob)('sendNReferIPD', () => referCrontab.processSend(undefined, undefined, global.dbHIS, { ...nrefer, service: 'ipdChecking' }));
+            (0, jobRunner_1.runJob)('sendNReferIPD', () => referCrontab.processSend(global.dbHIS, { ...nrefer, service: 'ipdChecking' }));
         }
-        (0, jobRunner_1.runJob)('sendNRefer', () => referCrontab.processSend(undefined, undefined, global.dbHIS, nrefer));
+        (0, jobRunner_1.runJob)('sendNRefer', () => referCrontab.processSend(global.dbHIS, nrefer));
     }
     const isonline = timingSchedule['isonline'];
     if (isonline.autosend && minuteSinceMidnight % isonline.minute === 0) {

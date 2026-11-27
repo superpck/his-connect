@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runJob = runJob;
 exports.logJobStatus = logJobStatus;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("dayjs"));
 const helpers_1 = require("./helpers");
 const jobQueue = {};
 async function runJob(jobName, jobFn, quiet = false) {
@@ -15,7 +15,7 @@ async function runJob(jobName, jobFn, quiet = false) {
     jobQueue[jobName] = { isRunning: true, quiet };
     try {
         await jobFn();
-        jobQueue[jobName] = { isRunning: false, lastRun: (0, moment_1.default)(), quiet };
+        jobQueue[jobName] = { isRunning: false, lastRun: (0, dayjs_1.default)(), quiet };
     }
     catch (error) {
         console.error(`${(0, helpers_1.getTimestamp)()} Error in job ${jobName}:`, (0, helpers_1.getErrorMessage)(error));
