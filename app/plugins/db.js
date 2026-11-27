@@ -4,6 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const knex_1 = __importDefault(require("knex"));
+let queryTimeout = Number(process.env.QUERY_TIMEOUT_SEC || 30);
+queryTimeout = queryTimeout > 5 && queryTimeout < 120 ? queryTimeout : 30;
 const isOracleUsed = process.env.HIS_DB_CLIENT?.toLowerCase() === 'oracledb' ||
     process.env.KIOSK_DB_CLIENT?.toLowerCase() === 'oracledb';
 if (isOracleUsed) {
@@ -77,6 +79,7 @@ const dbConnection = (type = 'HIS') => {
                 user: connection.user,
                 password: connection.password,
                 database: connection.database,
+                requestTimeout: queryTimeout * 1000,
                 options: {
                     port: +connection.port,
                     schema: connection.schema,
@@ -96,7 +99,13 @@ const dbConnection = (type = 'HIS') => {
                 user: connection.user,
                 password: connection.password
             },
-            pool: { min: 2, max: 10 },
+            pool: {
+                min: 2, max: 10,
+                afterCreate: (conn, done) => {
+                    conn.callTimeout = queryTimeout * 1000;
+                    done(null, conn);
+                }
+            },
         };
     }
     else if (config.client == 'pg') {
@@ -108,11 +117,12 @@ const dbConnection = (type = 'HIS') => {
                 user: connection.user,
                 password: connection.password,
                 searchPath: [connection.schema || 'public'],
-                database: connection.database
+                database: connection.database,
+                statement_timeout: queryTimeout * 1000
             },
             pool: {
                 min: 0,
-                max: 100,
+                max: 10,
             }
         };
     }
@@ -128,7 +138,10 @@ const dbConnection = (type = 'HIS') => {
             },
             pool: {
                 min: 0,
-                max: 10
+                max: 10,
+                afterCreate: (conn, done) => {
+                    conn.query(`SET SESSION max_execution_time = ${queryTimeout * 1000};`, done);
+                }
             },
             debug: false,
         };

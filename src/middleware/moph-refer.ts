@@ -63,7 +63,8 @@ function logRequestResult(label: string, purpose: string, startTime: number, err
 }
 
 export const getReferToken = async (options: RequestOptions = {}) => {
-  nReferToken = await getNReferToken(crontabConfig['client_ip'] || '127.0.0.1' as string);
+  const ip = getIP().ip.toString();
+  nReferToken = await getNReferToken(ip || crontabConfig['client_ip'] || '127.0.0.1' as string);
   return nReferToken;
 }
 
@@ -359,8 +360,9 @@ export const sendingError = async (dataArray: any) => {
 }
 
 function createPostData(dataArray: any) {
+  const ip = getIP();
   return {
-    ip: crontabConfig['client_ip'] || getIP() || '127.0.0.1',
+    ip: crontabConfig['client_ip'] || ip?.ip || '127.0.0.1',
     hospcode: hcode, data: JSON.stringify(dataArray),
     processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
     sourceApiName: 'HIS-connect', apiVersion: crontabConfig.version, subVersion: crontabConfig.subVersion,

@@ -35,15 +35,12 @@ const getHospcode = async () => {
         if (typeof global.dbHIS === 'function') {
             let row = await global.dbHIS('opdconfig').select('hospitalcode').first();
             hisHospcode = row ? row.hospitalcode : process.env.HOSPCODE;
-            console.log('hisHospcode v.4', hisHospcode);
         }
         else {
-            console.log('Default HOSPCODE:', hisHospcode);
         }
     }
     catch (error) {
         console.error('Error in getHospcode:', error);
-        console.log('Default HOSPCODE:', hisHospcode);
     }
 };
 class HisHosxpv4Model {
@@ -944,7 +941,7 @@ class HisHosxpv4Model {
             .leftJoin('opdscreen as os', 'o.vn', 'os.vn')
             .leftJoin('spclty as s', 'i.spclty', 's.spclty')
             .leftJoin('pttype as p1', 'p1.pttype', 'i.pttype')
-            .leftJoin('provis_instype as ps', 'ps.CODE', 'p1.nhso_code')
+            .leftJoin('provis_instype as ps', 'ps.code', 'p1.nhso_code')
             .leftJoin('dchtype as dt', 'i.dchtype', 'dt.dchtype')
             .leftJoin('dchstts as ds', 'i.dchstts', 'ds.dchstts')
             .leftJoin('opitemrece as c', 'c.an', 'i.an')
@@ -960,7 +957,7 @@ class HisHosxpv4Model {
             query = query.whereRaw('LENGTH(i.rfrilct) IN (5,9)');
         }
         return query
-            .select(db.raw(`? as HOSPCODE`, [hisHospcode]), 'i.hn as PID', 'q.seq_id', 'o.vn as SEQ', 'i.an AS AN', 'pt.cid', 'pt.sex as SEX', 'pt.birthday as dob', db.raw(`date_format(concat(i.regdate, ' ', i.regtime),'%Y-%m-%d %H:%i:%s') as datetime_admit`), 'i.ward as WARD_LOCAL', db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END AS wardadmit`), `ward.name as WARDADMITNAME`, db.raw(`CASE WHEN ps.pttype_std_code THEN '' ELSE ps.pttype_std_code END AS instype`), db.raw(`RIGHT((SELECT export_code FROM ovstist WHERE ovstist = i.ivstist),1) AS typein`), 'i.rfrilct as referinhosp', 'i.rfrics as causein', 'i.rfrolct as referouthosp', 'i.rfrocs as causeout', db.raw(`cast(
+            .select(db.raw(`? as HOSPCODE`, [hisHospcode]), 'i.hn as PID', 'q.seq_id', 'o.vn as SEQ', 'i.an AS AN', 'pt.cid', 'pt.sex as SEX', 'pt.birthday as dob', db.raw(`date_format(concat(i.regdate, ' ', i.regtime),'%Y-%m-%d %H:%i:%s') as datetime_admit`), 'i.ward as WARD_LOCAL', db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END AS wardadmit`), `ward.name as WARDADMITNAME`, 'i.pttype as insuregrp', 'p1.pcode as inscl', 'p1.hipdata_code as insclass', 'p1.pttype_std_code as insure', db.raw(`CASE WHEN ps.pttype_std_code THEN p1.pttype_std_code ELSE ps.pttype_std_code END AS instype`), db.raw(`RIGHT((SELECT export_code FROM ovstist WHERE ovstist = i.ivstist),1) AS typein`), 'i.rfrilct as referinhosp', 'i.rfrics as causein', 'i.rfrolct as referouthosp', 'i.rfrocs as causeout', db.raw(`cast(
                     IF (
                         i.bw = 0,'',
                             IF (

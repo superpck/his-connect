@@ -1064,7 +1064,7 @@ async function getProvider(db, drList, sentResult) {
 async function referSending(path, dataArray) {
     const ipAddr = (0, utils_1.getIP)();
     if (!nReferToken) {
-        nReferToken = await (0, authenticate_1.getNReferToken)(ipAddr.toString());
+        nReferToken = await (0, authenticate_1.getNReferToken)(ipAddr?.ip);
     }
     const fixedUrl = process.env.NREFER_API_URL || 'https://nrefer.moph.go.th/api/his';
     const bodyData = {

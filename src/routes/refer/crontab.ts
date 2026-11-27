@@ -5,7 +5,6 @@ require('dotenv').config({
   debug: false
 });
 
-
 var fastify = require('fastify');
 import moment from 'moment';
 import axios from 'axios';
@@ -1132,7 +1131,7 @@ async function getProvider(db: Knex, drList: any, sentResult: any) {
 async function referSending(path: string | null, dataArray: any) {
   const ipAddr = getIP();
   if (!nReferToken) {
-    nReferToken = await getNReferToken(ipAddr.toString());
+    nReferToken = await getNReferToken(ipAddr?.ip);
   }
   const fixedUrl = process.env.NREFER_API_URL || 'https://nrefer.moph.go.th/api/his';
   const bodyData = {

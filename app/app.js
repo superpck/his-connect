@@ -3,14 +3,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-const fs = require('node:fs');
-checkConfigFile();
 const path = require("path");
 require('dotenv').config({
     path: path.join(__dirname, '../config'),
     quiet: true
 });
-checkConfigKey();
+const config_verify_1 = require("./middleware/config-verify");
+(0, config_verify_1.checkConfig)();
+const fs = require('node:fs');
 const http_status_codes_1 = require("http-status-codes");
 const fastify_1 = __importDefault(require("fastify"));
 const moment_1 = __importDefault(require("moment"));
@@ -170,81 +170,13 @@ var options = {
     host: process.env.HOST || '0.0.0.0'
 };
 (async () => {
-    await connectDB();
     app.listen(options, (err) => {
         if (err)
             throw err;
         const instanceId = process.env.NODE_APP_INSTANCE || '0';
         console.info(`${(0, moment_1.default)().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
-        console.info(`   🔗 NodeJS version: ${process.version}`);
     });
 })();
-async function connectDB() {
-    const dbConnection = require('./plugins/db');
-    await connectHIS(dbConnection);
-}
-async function connectHIS(dbConnection) {
-    const dbClient = process.env.HIS_DB_CLIENT;
-    try {
-        global.dbHIS = dbConnection('HIS');
-        let sql = '';
-        switch (dbClient) {
-            case 'oracledb':
-                sql = 'SELECT CURRENT_TIMESTAMP AS "date" FROM dual';
-                break;
-            case 'mssql':
-                sql = 'SELECT SYSDATETIME() AS date';
-                break;
-            default:
-                sql = 'SELECT NOW() as date';
-        }
-        const result = await global.dbHIS.raw(sql);
-        let date;
-        if (dbClient === 'pg' || dbClient === 'postgres' || dbClient === 'postgresql') {
-            date = result.rows?.[0]?.date;
-        }
-        else if (dbClient === 'mssql') {
-            date = result.recordset?.[0]?.date;
-        }
-        else if (dbClient === 'oracledb') {
-            date = result[0]?.[0]?.date;
-        }
-        else {
-            date = result[0]?.[0]?.date;
-        }
-        console.info(`   🔗 PID:${process.pid} >> HIS DB server '${dbClient}' connected, date/time on DB server:`, (0, moment_1.default)(date).format('YYYY-MM-DD HH:mm:ss'));
-    }
-    catch (error) {
-        console.error(`   ❌ PID:${process.pid} >> HIS DB server '${dbClient}' connect error: `, error.message);
-    }
-}
-async function connectISOnline(dbConnection) {
-    try {
-        global.dbIs = dbConnection('ISONLINE');
-        global.dbISOnline = global.dbIs;
-    }
-    catch (error) {
-        console.error(`   ❌ PID:${process.pid} >> ISONLINE DB server connect error: `, error.message);
-    }
-}
-async function checkConfigFile() {
-    if (fs.existsSync('./config')) {
-        console.info(`✅ PID:${process.pid} >> Check local 'config' file exist: Successfully`);
-    }
-    else {
-        console.error(`❌ PID:${process.pid} >> Check local 'config' file exist: Not found, please create file 'config' and try again.`);
-        process.exit(1);
-    }
-}
-async function checkConfigKey() {
-    const apiKey = process.env.NREFER_APIKEY || process.env.MOPH_ERP_APIKEY || null;
-    if (!apiKey || apiKey.includes('กรุณา')) {
-        console.error('❗Invalid API Key, please set NREFER_APIKEY or MOPH_ERP_APIKEY in config file');
-        process.exit(1);
-    }
-    else {
-    }
-}
 async function isIPInSubnet(ip) {
     if (!ip || ip === '::1' || ip === '127.0.0.1' || ip === 'localhost') {
         return true;

@@ -30,6 +30,7 @@ HIS_DB_PASSWORD="password"
 HIS_DB_CHARSET=utf8mb4
 HIS_DB_ENCRYPT=true
 MAX_CONNECTION_PER_MINUTE=1000
+QUERY_TIMEOUT_SEC=30
 
 # กรณี oracledb (thick mode) และเป็น version ที่ต่ำกว่า 12.1 ให้ระบุ lib dir
 # เช่น HIS_DB_LIBDIR="C:\\oracle\\instantclient"

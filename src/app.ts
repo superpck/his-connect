@@ -1,14 +1,15 @@
-// Check config file ====================================
-const fs = require('node:fs');
-checkConfigFile();
-
 import path = require('path');
+
 require('dotenv').config({
   path: path.join(__dirname, '../config'),
   quiet: true
 });
-checkConfigKey();
 
+// Check config file before starting the server ====================================
+import { checkConfig } from './middleware/config-verify';
+checkConfig();
+
+const fs = require('node:fs');
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 import fastify, { FastifyRequest } from 'fastify';
 import moment from 'moment';
@@ -221,94 +222,13 @@ var options: any = {
   port: process.env.PORT || 3004,
   host: process.env.HOST || '0.0.0.0'
 };
-// Await the DB connectivity check before accepting traffic, so the "started" log/readiness
-// reflects actual DB state instead of racing ahead of it.
 (async () => {
-  await connectDB();
   app.listen(options, (err) => {
     if (err) throw err;
     const instanceId = process.env.NODE_APP_INSTANCE || '0';
     console.info(`${moment().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
-    console.info(`   🔗 NodeJS version: ${process.version}`);
   });
 })();
-
-// DB connection =========================================
-async function connectDB() {
-  const dbConnection = require('./plugins/db');
-
-  // Set up HIS and ISONLINE independently: a misconfigured/unused ISONLINE DB
-  // must not prevent the (usually required) HIS DB from being checked/connected.
-  await connectHIS(dbConnection);
-  // await connectISOnline(dbConnection);
-}
-
-async function connectHIS(dbConnection: any) {
-  const dbClient = process.env.HIS_DB_CLIENT;
-  try {
-    global.dbHIS = dbConnection('HIS');
-
-    let sql = '';
-    switch (dbClient) {
-      case 'oracledb':
-        sql = 'SELECT CURRENT_TIMESTAMP AS "date" FROM dual';
-        break;
-      case 'mssql':
-        sql = 'SELECT SYSDATETIME() AS date';
-        break;
-      default:
-        sql = 'SELECT NOW() as date';
-    }
-
-    const result = await global.dbHIS.raw(sql);
-    let date;
-    if (dbClient === 'pg' || dbClient === 'postgres' || dbClient === 'postgresql') {
-      // PostgreSQL returns { rows: [...] }
-      date = result.rows?.[0]?.date;
-    } else if (dbClient === 'mssql') {
-      // MSSQL returns { recordset: [...] }
-      date = result.recordset?.[0]?.date;
-    } else if (dbClient === 'oracledb') {
-      // Oracle returns [[row], metadata]
-      date = result[0]?.[0]?.date;
-    } else {
-      // MySQL returns [rows, fields]
-      date = result[0]?.[0]?.date;
-    }
-
-    console.info(`   🔗 PID:${process.pid} >> HIS DB server '${dbClient}' connected, date/time on DB server:`, moment(date).format('YYYY-MM-DD HH:mm:ss'));
-  } catch (error) {
-    console.error(`   ❌ PID:${process.pid} >> HIS DB server '${dbClient}' connect error: `, error.message);
-  }
-}
-
-async function connectISOnline(dbConnection: any) {
-  try {
-    global.dbIs = dbConnection('ISONLINE');
-    global.dbISOnline = global.dbIs;
-  } catch (error) {
-    console.error(`   ❌ PID:${process.pid} >> ISONLINE DB server connect error: `, error.message);
-  }
-}
-
-async function checkConfigFile() {
-  if (fs.existsSync('./config')) {
-    console.info(`✅ PID:${process.pid} >> Check local 'config' file exist: Successfully`);
-  } else {
-    console.error(`❌ PID:${process.pid} >> Check local 'config' file exist: Not found, please create file 'config' and try again.`);
-    process.exit(1);
-  }
-}
-
-async function checkConfigKey() {
-  const apiKey = process.env.NREFER_APIKEY || process.env.MOPH_ERP_APIKEY || null;
-  if (!apiKey || apiKey.includes('กรุณา')) {
-    console.error('❗Invalid API Key, please set NREFER_APIKEY or MOPH_ERP_APIKEY in config file');
-    process.exit(1);
-  } else {
-    // console.info('✅ API Key is valid');
-  }
-}
 
 async function isIPInSubnet(ip: any) {
   if (!ip || ip === '::1' || ip === '127.0.0.1' || ip === 'localhost') {
