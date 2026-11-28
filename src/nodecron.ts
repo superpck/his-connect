@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import moment from 'moment';
+import dayjs from './utils/dayjs';
 import { sendWardName, sendBedNo, sendBedOccupancy, updateAlive, erpAdminRequest } from "./task/moph-erp";
 import mophIot from "./task/moph-iot";
 import mophCMI from "./task/moph-cmi";
@@ -27,7 +27,7 @@ interface RandomTimes {
  * overrunning job is skipped (not stacked) and failures are logged, not unhandled.
  */
 function runScheduledJobs(timingSchedule: TimingSchedules, random: RandomTimes): void {
-  const now = moment();
+  const now = dayjs();
   const minuteNow = now.minute();
   const hourNow = now.hour();
   const minuteSinceMidnight = hourNow * 60 + minuteNow;
@@ -75,7 +75,7 @@ function runScheduledJobs(timingSchedule: TimingSchedules, random: RandomTimes):
   const isonline = timingSchedule['isonline'];
   if (isonline.autosend && minuteSinceMidnight % isonline.minute === 0) {
     runJob('sendISOnline', () => {
-      console.log(`${moment().locale('th').format('HH:mm:ss')} start cronjob 'isonline' on PID ${process.pid}`);
+      console.log(`${dayjs().locale('th').format('HH:mm:ss')} start cronjob 'isonline' on PID ${process.pid}`);
       return require('./routes/isonline/crontab')(undefined, undefined, global.dbISOnline, isonline);
     });
   }
@@ -114,7 +114,7 @@ export default async function cronjob(fastify: FastifyInstance): Promise<void> {
   logProcessState();
 
   // รันที่วินาทีที่ start process ของทุกนาที
-  const secondNow = moment().seconds();
+  const secondNow = dayjs().second();
   const timingSch = `${secondNow} * * * * *`;
 
   const random: RandomTimes = {

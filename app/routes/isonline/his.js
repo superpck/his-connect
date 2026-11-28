@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const http_status_codes_1 = require("http-status-codes");
 const jwt_1 = require("./../../plugins/jwt");
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 var jwt = new jwt_1.Jwt();
 const hismodel_1 = __importDefault(require("../his/hismodel"));
 const hisConnect = hismodel_1.default;
@@ -213,7 +213,7 @@ const router = (fastify, {}, next) => {
         }
     });
     fastify.post('/opd-diagnosis-vwxy', { preHandler: [fastify.authenticate] }, async (req, res) => {
-        let date = req.body.date || (0, moment_1.default)().format('YYYY-MM-DD');
+        let date = req.body.date || (0, dayjs_1.default)().format('YYYY-MM-DD');
         try {
             const rows = await hisConnect.getDiagnosisOpdVWXY(global.dbHIS, date);
             res.send({ statusCode: http_status_codes_1.StatusCodes.OK, rows });

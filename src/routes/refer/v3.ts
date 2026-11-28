@@ -1,6 +1,6 @@
 // ห้ามแก้ไข file นี้ // 
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 var crypto = require('crypto');
 import hisModel from './../his/hismodel';
 
@@ -59,7 +59,7 @@ const router = (fastify, { }, next) => {
 
   // 43 แฟ้ม =============================================================
   fastify.post('/sum-referout', { preHandler: [fastify.authenticate] }, async (req: any, reply: any) => {
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const dateStart = req.body.dateStart || now;
     const dateEnd = req.body.dateEnd || now;
 
@@ -74,7 +74,7 @@ const router = (fastify, { }, next) => {
 
   fastify.post('/referout', { preHandler: [fastify.authenticate] }, async (req: any, reply: any) => {
 
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const date = req.body.date || now;
     const hospcode = req.body.hospcode || process.env.HOSPCODE;
     const visitNo = req.body.visitNo || null;
@@ -100,7 +100,7 @@ const router = (fastify, { }, next) => {
     }
 
     try {
-      const now = moment().locale('th').format('YYYY-MM-DD HH:mm:ss');
+      const now = dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss');
       let typeSearch = 'hn';
       let textSearch = hn;
       if (cid) {
@@ -518,7 +518,7 @@ const router = (fastify, { }, next) => {
     }
   })
   fastify.post('/sum-referin', { preHandler: [fastify.authenticate] }, async (req: any, reply: any) => {
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const dateStart = req.body.dateStart || now;
     const dateEnd = req.body.dateEnd || now;
 

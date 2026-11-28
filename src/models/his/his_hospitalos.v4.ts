@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import moment = require('moment-timezone');
+import dayjs from '../../utils/dayjs';
 const dbName = process.env.HIS_DB_NAME;
 
 const maxLimit = 250;
@@ -134,7 +134,7 @@ export class HisHospitalOsV4Model {
         if (!date) {
             throw new Error('Invalid parameters: date is required');
         }
-        const formattedDate = moment(date).locale('TH').format('YYYY-MM-DD');
+        const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_refer_out(?, ?, ?)',
             [visitNo ? null : formattedDate, visitNo || null, hisHospcode]
@@ -205,8 +205,8 @@ export class HisHospitalOsV4Model {
             throw new Error('Invalid parameters: dateStart and dateEnd are required');
         }
         const tz = 'Asia/Bangkok';
-        const start = moment.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
-        const end = moment.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const start = dayjs.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const end = dayjs.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_diagnosis_opd_accident(?, ?, ?, ?)',
             [start, end, hisHospcode, maxLimit]
@@ -220,7 +220,7 @@ export class HisHospitalOsV4Model {
         if (!date) {
             throw new Error('Invalid parameters: date is required');
         }
-        const formattedDate = moment(date).locale('TH').format('YYYY-MM-DD');
+        const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_diagnosis_opd_vwxy(?, ?)',
             [formattedDate, maxLimit]
@@ -233,7 +233,7 @@ export class HisHospitalOsV4Model {
         if (!date) {
             throw new Error('Invalid parameters: date is required');
         }
-        const formattedDate = moment(date).locale('TH').format('YYYY-MM-DD');
+        const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_diagnosis_sepsis_opd(?, ?)',
             [formattedDate, maxLimit]
@@ -247,8 +247,8 @@ export class HisHospitalOsV4Model {
             throw new Error('Invalid parameters: dateStart and dateEnd are required');
         }
         const tz = 'Asia/Bangkok';
-        const start = moment.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
-        const end = moment.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const start = dayjs.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const end = dayjs.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_diagnosis_sepsis_ipd(?, ?, ?, ?)',
             [start, end, hisHospcode, maxLimit]
@@ -396,8 +396,8 @@ export class HisHospitalOsV4Model {
             throw new Error('Invalid parameters: dateStart and dateEnd are required');
         }
         const tz = 'Asia/Bangkok';
-        const start = moment.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
-        const end = moment.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const start = dayjs.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const end = dayjs.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_diagnosis_ipd_accident(?, ?, ?, ?)',
             [start, end, hisHospcode, maxLimit]
@@ -502,7 +502,7 @@ export class HisHospitalOsV4Model {
         if (!visitDate) {
             throw new Error('Invalid parameters: visitDate is required');
         }
-        visitDate = moment(visitDate).format('YYYY-MM-DD');
+        visitDate = dayjs(visitDate).format('YYYY-MM-DD');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_get_refer_result(?, ?, ?)',
             [visitDate, hisHospcode, maxLimit]
@@ -548,8 +548,8 @@ export class HisHospitalOsV4Model {
             throw new Error('Invalid parameters: dateStart and dateEnd are required');
         }
         const tz = 'Asia/Bangkok';
-        const start = moment.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
-        const end = moment.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const start = dayjs.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const end = dayjs.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_sum_refer_out(?, ?, ?)',
             [start, end, hisHospcode]
@@ -564,8 +564,8 @@ export class HisHospitalOsV4Model {
             throw new Error('Invalid parameters: dateStart and dateEnd are required');
         }
         const tz = 'Asia/Bangkok';
-        const start = moment.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
-        const end = moment.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const start = dayjs.tz(dateStart, tz).startOf('day').format('YYYY-MM-DD HH:mm:ss');
+        const end = dayjs.tz(dateEnd, tz).endOf('day').format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_sum_refer_in(?, ?, ?)',
             [start, end, hisHospcode]
@@ -584,17 +584,17 @@ export class HisHospitalOsV4Model {
         }
         // =====  เตรียมช่วงเวลา (1 ชั่วโมง) ตาม hosxp v4 =====
         const tz = 'Asia/Bangkok';
-        const dateStart = moment.tz(date, tz)
-            .locale('TH')
+        const dateStart = dayjs.tz(date, tz)
+            .locale('th')
             .startOf('hour')
             .format('YYYY-MM-DD HH:mm:ss');
 
-        const dateEnd = moment.tz(date, tz)
-            .locale('TH')
+        const dateEnd = dayjs.tz(date, tz)
+            .locale('th')
             .endOf('hour')
             .format('YYYY-MM-DD HH:mm:ss');
-        const admitLimit = moment.tz(date, tz)
-            .locale('TH')
+        const admitLimit = dayjs.tz(date, tz)
+            .locale('th')
             .subtract(6, 'months')
             .format('YYYY-MM-DD HH:mm:ss');
 
@@ -641,13 +641,13 @@ export class HisHospitalOsV4Model {
         }
         // =====  เตรียมช่วงเวลา (1 ชั่วโมง) ตาม hosxp v4 =====
         const tz = 'Asia/Bangkok';
-        const dateStart = moment.tz(date, tz)
-            .locale('TH')
+        const dateStart = dayjs.tz(date, tz)
+            .locale('th')
             .startOf('hour')
             .format('YYYY-MM-DD HH:mm:ss');
 
-        const dateEnd = moment.tz(date, tz)
-            .locale('TH')
+        const dateEnd = dayjs.tz(date, tz)
+            .locale('th')
             .endOf('hour')
             .format('YYYY-MM-DD HH:mm:ss');
         const result = await db.raw(
@@ -665,7 +665,7 @@ export class HisHospitalOsV4Model {
         if (!date) {
             throw new Error('Invalid parameters: date is required');
         }
-        const formattedDate = moment(date).locale('TH').format('YYYY-MM-DD');
+        const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
         const result = await db.raw(
             'SELECT * FROM his_connect.fn_sum_opd_visit_by_clinic(?, ?)',
             [formattedDate, hisHospcode]
@@ -749,7 +749,7 @@ export class HisHospitalOsV4Model {
         }
 
         try {
-            const dateStr = moment(date).format("YYYY-MM-DD");
+            const dateStr = dayjs(date).format("YYYY-MM-DD");
 
             // สร้าง Query พื้นฐานที่ใช้ร่วมกัน
             let query = db("t_visit as v")
@@ -804,4 +804,4 @@ export class HisHospitalOsV4Model {
             throw err; // แนะนำให้ throw เพื่อให้ caller ทราบว่าเกิด error
         }
     }
-}
+}

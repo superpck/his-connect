@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HisEmrSoftModel = void 0;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 class HisEmrSoftModel {
@@ -1125,7 +1125,7 @@ class HisEmrSoftModel {
         return result[0];
     }
     getReferResult(db, visitDate, hospCode = hcode) {
-        visitDate = (0, moment_1.default)(visitDate).format('YYYY-MM-DD');
+        visitDate = (0, dayjs_1.default)(visitDate).format('YYYY-MM-DD');
         return db('referin')
             .leftJoin('patient', 'referin.hn', 'patient.hn')
             .leftJoin('ovst', 'referin.vn', 'ovst.vn')

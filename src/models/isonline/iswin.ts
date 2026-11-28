@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import { IisStructure } from '../model';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const dbName = process.env.DB_NAME;
 const defaultHCode = process.env.HOSPCODE;
 
@@ -220,7 +220,7 @@ export class IswinModel {
       await db('is_deleted').insert({
         is_id: isData[0].id,
         hcode: isData[0].hosp,
-        date: moment().locale('th').format('YYYY-MM-DD HH:mm:ss')
+        date: dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss')
       });
     }
 

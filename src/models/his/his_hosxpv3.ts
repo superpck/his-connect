@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hn_len = +process.env.HN_LENGTH || 6;
 let hisHospcode = process.env.HOSPCODE;
@@ -1660,14 +1659,14 @@ export class HisHosxpv3Model {
     // 2) normalize date เฉพาะฟิลด์วันที่
     if (columnName === "fu_date" || columnName === "visit_date") {
       if (Array.isArray(searchValue)) {
-        searchValue = searchValue.map((d) => moment(d).format("YYYY-MM-DD"));
+        searchValue = searchValue.map((d) => dayjs(d).format("YYYY-MM-DD"));
       } else {
-        searchValue = moment(searchValue).format("YYYY-MM-DD");
+        searchValue = dayjs(searchValue).format("YYYY-MM-DD");
       }
     }
 
     // 3) build query
-    lastupdateLimit = lastupdateLimit || moment().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
+    lastupdateLimit = lastupdateLimit || dayjs().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
     let query = db({ o: "oapp" })
       .join({ p: "patient" }, "o.hn", "p.hn")
       .join({ c: "clinic" }, "c.clinic", "o.clinic")
@@ -1852,7 +1851,7 @@ export class HisHosxpv3Model {
   }
 
   getReferResult(db: Knex, visitDate: string, hospCode = hisHospcode) {
-    visitDate = moment(visitDate).format('YYYY-MM-DD');
+    visitDate = dayjs(visitDate).format('YYYY-MM-DD');
     return db('referin')
       .leftJoin('patient', 'referin.hn', 'patient.hn')
       .leftJoin('ovst', 'referin.vn', 'ovst.vn')
@@ -2014,8 +2013,8 @@ export class HisHosxpv3Model {
   }
 
   concurrentIPDByWard_(db: Knex, date: any) {
-    const dateStart = moment(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-    const dateEnd = moment(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateStart = dayjs(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateEnd = dayjs(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
 
     const clientType = db.client.config.client;
     let sql = db('ipt')
@@ -2067,13 +2066,13 @@ export class HisHosxpv3Model {
   concurrentIPDByWard(db: Knex, date: any) {
     try {
       // ===== 1. เตรียมช่วงเวลา (1 ชั่วโมง) =====
-      const dateStart = moment(date)
-        .locale('TH')
+      const dateStart = dayjs(date)
+        .locale('th')
         .startOf('hour')
         .format('YYYY-MM-DD HH:mm:ss');
 
-      const dateEnd = moment(date)
-        .locale('TH')
+      const dateEnd = dayjs(date)
+        .locale('th')
         .endOf('hour')
         .format('YYYY-MM-DD HH:mm:ss');
 
@@ -2204,7 +2203,7 @@ export class HisHosxpv3Model {
   }
 
   async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, start = -1, limit: number = 1000) {
-    date = moment(date).locale('TH').format('YYYY-MM-DD');
+    date = dayjs(date).locale('th').format('YYYY-MM-DD');
     if (isRowCount) {
       return db('ovst').where('ovst.vstdate', date).count('ovst.vn as row_count').first();
     } else {

@@ -1,6 +1,5 @@
-// Imports now point to models/isonline/ instead of models/isonlin.modele/
+/*
 import { HisModel } from './../../models/isonline/his.model';
-// import { HisEzhospModel } from './../../models/isonline/his_ezhosp'; // Not copied - not us.modeled
 import { HisHosxpv3Model } from './../../models/isonline/his_hosxpv3.model';
 import { HisHosxpv4Model } from './../../models/isonline/his_hosxpv4.model';
 import { HisSsbModel } from './../../models/isonline/his_ssb.model';
@@ -88,3 +87,4 @@ switch (hisProvider) {
 }
 
 export default hisModel;
+*/

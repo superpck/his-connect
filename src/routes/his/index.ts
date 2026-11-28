@@ -1,6 +1,6 @@
 // ห้ามแก้ไข file นี้ //
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 import * as _ from 'lodash';
 
 import hisModel, { HisProvider } from './hismodel';
@@ -166,7 +166,7 @@ const router = (fastify, { }, next) => {
 
   // 43 แฟ้ม =============================================================
   fastify.post('/referout', { preHandler: [fastify.authenticate] }, async (req: any, reply: any) => {
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const body = req.body || {};
     const date = body.date || now;
     const hospcode = body.hospcode || process.env.HOSPCODE;
@@ -181,7 +181,7 @@ const router = (fastify, { }, next) => {
   })
 
   fastify.post('/referout-compress', { preHandler: [fastify.authenticate], compress: false }, async (req: any, reply: any) => {
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const body = req.body || {};
     const date = body.date || now;
     const hospcode = body.hospcode || process.env.HOSPCODE;

@@ -1,7 +1,6 @@
-import moment from 'moment';
-
+import dayjs from '../utils/dayjs';
 export function getTimestamp(): string {
-  return moment().format('HH:mm:ss');
+  return dayjs().format('HH:mm:ss');
 }
 
 export function getErrorMessage(error: any): string {

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const http_status_codes_1 = require("http-status-codes");
 let shell = require("shelljs");
 var crypto = require('crypto');
@@ -21,7 +21,7 @@ const router = (fastify, {}, next) => {
         const runtimeEnv = await (0, utils_1.detectRuntimeEnvironment)();
         let returnData = {
             status: 200, statusCode: 200, ok: true,
-            date: (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss'),
+            date: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
             apiName: global.appDetail.name,
             version: global.appDetail.version,
             subVersion: global.appDetail.subVersion,
@@ -45,7 +45,7 @@ const router = (fastify, {}, next) => {
     fastify.post('/', { preHandler: [fastify.authenticate] }, async (req, reply) => {
         let res = {
             statusCode: 200,
-            date: (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss'),
+            date: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
             apiName: global.appDetail.name,
             version: global.appDetail.version,
             subVersion: global.appDetail.subVersion,
@@ -88,7 +88,7 @@ const router = (fastify, {}, next) => {
             return;
         }
         if (isValidRequestKey(key)) {
-            const now = (0, moment_1.default)().locale('th').format('YYYYMMDDTHHmmss');
+            const now = (0, dayjs_1.default)().locale('th').format('YYYYMMDDTHHmmss');
             const appkey = crypto.createHash('sha256').update(now + process.env.REQUEST_KEY).digest('hex');
             var skey = crypto.createHash('md5').update(now + key).digest('hex');
             const token = fastify.jwt.sign({
@@ -190,19 +190,19 @@ const router = (fastify, {}, next) => {
             }
             const configFileName = 'config';
             const configFileNameBak = configFileName + '_' +
-                (0, moment_1.default)().locale('th').format('YYYYMMDD_HHmmss') + '.bak';
+                (0, dayjs_1.default)().locale('th').format('YYYYMMDD_HHmmss') + '.bak';
             const resultRename = await renameFile(configFileName, configFileNameBak);
-            console.log('====> resultRename', resultRename, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+            console.log('====> resultRename', resultRename, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
             const resultSaveConfig = await saveConfig(req.raw['ip'], body, userInfo, configFileName, configFileNameBak);
-            console.log('====> resultSaveConfig', resultSaveConfig, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+            console.log('====> resultSaveConfig', resultSaveConfig, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
             if (+body.api.AUTO_RESTART === 1 && body.api.START_TOOL === 'pm2') {
                 reloadPM2(body.api)
                     .then(resultRestartPm2 => {
-                    console.log('====> resultRestartPM2', resultRestartPm2, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+                    console.log('====> resultRestartPM2', resultRestartPm2, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
                     reply.status(http_status_codes_1.StatusCodes.OK).send({ statusCode: http_status_codes_1.StatusCodes.OK, message: resultRestartPm2 });
                 })
                     .catch(err => {
-                    console.log('====> resultRestartPM2', err, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+                    console.log('====> resultRestartPM2', err, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
                     reply.status(http_status_codes_1.StatusCodes.OK).send({ statusCode: http_status_codes_1.StatusCodes.OK, message: err });
                 });
             }
@@ -271,7 +271,7 @@ const router = (fastify, {}, next) => {
         });
         reply.send({
             statusCode: 200,
-            date_response: (0, moment_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss'),
+            date_response: (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss'),
             serviceName: 'HIS Connection API',
             startServer: startServer,
             hospcode: process.env.HOSPCODE,
@@ -364,7 +364,7 @@ const router = (fastify, {}, next) => {
     async function saveConfig(ip, body, userInfo, configFileName, configFileNameBak) {
         return new Promise(async (resolve, reject) => {
             let content = "// FIle: " + configFileName + "\r\n";
-            content += "// Date: " + (0, moment_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss') + "\r\n";
+            content += "// Date: " + (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss') + "\r\n";
             content += "// ผู้แก้ไข " + userInfo.fullname + ' ' +
                 userInfo.position + userInfo.position_level + "\r\n";
             content += "// IP: " + ip + "\r\n";
@@ -451,15 +451,15 @@ const router = (fastify, {}, next) => {
             if (pm2Name !== '' && !/^[\w-]{1,64}$/.test(pm2Name)) {
                 return reject(new Error('Invalid PM2_NAME'));
             }
-            console.log(' ====> restart PM2:', pm2Name, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+            console.log(' ====> restart PM2:', pm2Name, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
             await shell.exec('tsc');
             await shell.exec("find ./app -name '*.map' -type f -delete");
             await shell.exec('pm2 flush');
             execFile('pm2', ['scale', pm2Name, String(pm2Instance)], (err, stdout, stderr) => {
-                console.log(' ====> shellScaling', pm2Name, pm2Instance, stdout || stderr, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+                console.log(' ====> shellScaling', pm2Name, pm2Instance, stdout || stderr, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
             });
             execFile('pm2', ['restart', pm2Name], (err, stdout, stderr) => {
-                console.log(' ====> shellCode', pm2Name, stdout || stderr, err, (0, moment_1.default)().locale('th').format('HH:mm:ss.SS'));
+                console.log(' ====> shellCode', pm2Name, stdout || stderr, err, (0, dayjs_1.default)().locale('th').format('HH:mm:ss.SSS'));
                 resolve(true);
             });
         });

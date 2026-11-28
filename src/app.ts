@@ -12,7 +12,7 @@ checkConfig();
 const fs = require('node:fs');
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 import fastify, { FastifyRequest } from 'fastify';
-import moment from 'moment';
+import dayjs from './utils/dayjs';
 import cronjob from './nodecron';
 
 const serveStatic = require('serve-static');
@@ -90,7 +90,7 @@ app.register(require('@fastify/jwt'), {
 });
 
 // set MOPH Url =========================================
-global.apiStartTime = moment().format('YYYY-MM-DD HH:mm:ss');
+global.apiStartTime = dayjs().format('YYYY-MM-DD HH:mm:ss');
 global.mophService = require('./routes/main/crontab')(global.mophService, {});
 global.firstProcessPid = 0;
 global.mophService = null;
@@ -183,7 +183,7 @@ app.addHook('onRequest', async (req: any, reply) => {
   }
 });
 app.addHook('preHandler', async (request: any, reply) => {
-  console.log(moment().format('HH:mm:ss.SSS'), request.ipAddr, request?.geo?.country || 'unk', request.method, request.url);
+  console.log(dayjs().format('HH:mm:ss.SSS'), request.ipAddr, request?.geo?.country || 'unk', request.method, request.url);
 });
 app.addHook('onSend', async (request, reply, payload) => {
   const headers = {
@@ -226,7 +226,7 @@ var options: any = {
   app.listen(options, (err) => {
     if (err) throw err;
     const instanceId = process.env.NODE_APP_INSTANCE || '0';
-    console.info(`${moment().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
+    console.info(`${dayjs().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
   });
 })();
 

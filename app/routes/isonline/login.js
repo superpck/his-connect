@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const http_status_codes_1 = require("http-status-codes");
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const crypto = require('crypto');
 const login_1 = require("../../models/isonline/login");
 const moph_refer_1 = require("../../middleware/moph-refer");
@@ -19,8 +19,8 @@ const router = (fastify, {}, next) => {
             try {
                 const data = await (0, moph_refer_1.checkLoginCode)(loginCode);
                 if (data && (data.statusCode === 200 || data.status === 200 || data.status === 1)) {
-                    let today = (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss');
-                    let expire = (0, moment_1.default)().add(3, 'hours').format('YYYY-MM-DD HH:mm:ss');
+                    let today = (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss');
+                    let expire = (0, dayjs_1.default)().add(3, 'hours').format('YYYY-MM-DD HH:mm:ss');
                     const tokenKey = crypto.randomBytes(32).toString('hex');
                     const payload = {
                         hcode: process.env.HOSPCODE,

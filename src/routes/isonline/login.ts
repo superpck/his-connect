@@ -1,5 +1,5 @@
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const crypto = require('crypto');
 
 import { IsLoginModel } from '../../models/isonline/login';
@@ -16,8 +16,8 @@ const router = (fastify, { }, next) => {
       try {
         const data = await checkLoginCode(loginCode);
         if (data && (data.statusCode === 200 || data.status === 200 || data.status === 1)) {
-          let today = moment().format('YYYY-MM-DD HH:mm:ss');
-          let expire = moment().add(3, 'hours').format('YYYY-MM-DD HH:mm:ss');
+          let today = dayjs().format('YYYY-MM-DD HH:mm:ss');
+          let expire = dayjs().add(3, 'hours').format('YYYY-MM-DD HH:mm:ss');
           // random, non-guessable identifier - must not be derived from predictable data
           const tokenKey = crypto.randomBytes(32).toString('hex');
           const payload = {

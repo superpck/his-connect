@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 const dbName = process.env.HIS_DB_NAME;
@@ -25,7 +24,7 @@ export class HisPmkModel {
     }
 
     async getReferOut(db: Knex, date, hospCode = hcode) {
-        date = moment(date).format('YYYY-MM-DD');
+        date = dayjs(date).format('YYYY-MM-DD');
         let where: any = `REFER_IN_DATETIME BETWEEN TO_DATE('${date} 00:00:00', 'YYYY-MM-DD HH24:MI:SS') AND TO_DATE('${date} 23:59:59', 'YYYY-MM-DD HH24:MI:SS') AND "referout".REFERTYPE=2`;
         const result = await db('PATIENTS_REFER_HX as referout')
             .join('OPDS', 'referout.OPD_NO', 'OPDS.OPD_NO')
@@ -58,7 +57,7 @@ export class HisPmkModel {
             query = query.where('referout.REFER_NO', '=', searchNo)
                 .where('referout.REFERTYPE', '=', 2);
         } else if (columnName == 'date' || columnName == 'referDate') {
-            const date = moment(searchNo).format('YYYY-MM-DD');
+            const date = dayjs(searchNo).format('YYYY-MM-DD');
             // where = `REFER_IN_DATETIME BETWEEN TO_DATE('${date} 00:00:00', 'YYYY-MM-DD HH24:MI:SS') AND TO_DATE('${date} 23:59:59', 'YYYY-MM-DD HH24:MI:SS') AND "referout".REFERTYPE=2`;
             query = query.whereBetween('REFER_IN_DATETIME', [db.raw(`TO_DATE('${date} 00:00:00', 'YYYY-MM-DD HH24:MI:SS')`), db.raw(`TO_DATE('${date} 23:59:59', 'YYYY-MM-DD HH24:MI:SS')`)])
                 .where('referout.REFERTYPE', '=', 2);
@@ -92,7 +91,7 @@ export class HisPmkModel {
     }
 
     getReferResult1(db, date, hospCode = hcode) {
-        date = moment(date).format('YYYY-MM-DD');
+        date = dayjs(date).format('YYYY-MM-DD');
         let where: any = `REFER_IN_DATETIME BETWEEN TO_DATE('${date} 00:00:00', 'YYYY-MM-DD HH24:MI:SS') AND TO_DATE('${date} 23:59:59', 'YYYY-MM-DD HH24:MI:SS') AND "referout".REFERTYPE=2`;
         return db('PATIENTS_REFER_HX as referout')
             .join('OPDS', 'referout.OPD_NO', 'OPDS.OPD_NO')
@@ -248,13 +247,13 @@ export class HisPmkModel {
                 data.push({
                     HOSPCODE: hospCode,
                     PID: row.HN, SEQ: row.SEQ,
-                    DATE_SERV: moment(row.DATE_SERV).format('YYYY-MM-DD') +
-                        moment(row.TIME_SERV).format(' HH:mm:ss'),
+                    DATE_SERV: dayjs(row.DATE_SERV).format('YYYY-MM-DD') +
+                        dayjs(row.TIME_SERV).format(' HH:mm:ss'),
                     AMOUNT: row.QTY, UNIT: row.UNIT,
                     drug_usage: line[1] + ' ' + line[2],
                     caution: line[3],
-                    D_UPDATE: moment(row.DATE_SERV).format('YYYY-MM-DD') +
-                        moment(row.TIME_SERV).format(' HH:mm:ss'),
+                    D_UPDATE: dayjs(row.DATE_SERV).format('YYYY-MM-DD') +
+                        dayjs(row.TIME_SERV).format(' HH:mm:ss'),
                 });
             }
 

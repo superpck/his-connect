@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HisHosxpv4Model = void 0;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const maxLimit = 1000;
 let hisHospcode = process.env.HOSPCODE;
 const hisVersion = process.env.HIS_PROVIDER.toLowerCase() == 'hosxpv3' ? '3' : '4';
@@ -161,8 +161,8 @@ class HisHosxpv4Model {
     }
     async getReferOut(db, date, hospCode = hisHospcode, visitNo = null) {
         try {
-            date = (0, moment_1.default)(date).format('YYYY-MM-DD');
-            const limitDate = (0, moment_1.default)().subtract(1, 'months').format('YYYY-MM-DD');
+            date = (0, dayjs_1.default)(date).format('YYYY-MM-DD');
+            const limitDate = (0, dayjs_1.default)().subtract(1, 'months').format('YYYY-MM-DD');
             hospCode = await this.hospCodeFromTable(db);
             let query = db('referout as r');
             if (visitNo) {
@@ -1358,13 +1358,13 @@ class HisHosxpv4Model {
         }
         if (columnName === "fu_date" || columnName === "visit_date") {
             if (Array.isArray(searchValue)) {
-                searchValue = searchValue.map((d) => (0, moment_1.default)(d).format("YYYY-MM-DD"));
+                searchValue = searchValue.map((d) => (0, dayjs_1.default)(d).format("YYYY-MM-DD"));
             }
             else {
-                searchValue = (0, moment_1.default)(searchValue).format("YYYY-MM-DD");
+                searchValue = (0, dayjs_1.default)(searchValue).format("YYYY-MM-DD");
             }
         }
-        lastupdateLimit = lastupdateLimit || (0, moment_1.default)().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
+        lastupdateLimit = lastupdateLimit || (0, dayjs_1.default)().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
         let query = db({ o: "oapp" })
             .join({ p: "patient" }, "o.hn", "p.hn")
             .join({ c: "clinic" }, "c.clinic", "o.clinic")
@@ -1518,7 +1518,7 @@ class HisHosxpv4Model {
     }
     async getReferResult(db, visitDate, hospCode = hisHospcode) {
         try {
-            visitDate = (0, moment_1.default)(visitDate).format('YYYY-MM-DD');
+            visitDate = (0, dayjs_1.default)(visitDate).format('YYYY-MM-DD');
             const hospCode = await this.hospCodeFromTable(db);
             const lenFunc = db.client.driverName === 'mssql' ? 'LEN' : 'LENGTH';
             const result = await db('referin')
@@ -1664,8 +1664,8 @@ class HisHosxpv4Model {
     async sumReferOut(db, dateStart, dateEnd) {
         try {
             const hospCode = await this.hospCodeFromTable(db);
-            dateStart = (0, moment_1.default)(dateStart).format('YYYY-MM-DD');
-            dateEnd = (0, moment_1.default)(dateEnd).format('YYYY-MM-DD');
+            dateStart = (0, dayjs_1.default)(dateStart).format('YYYY-MM-DD');
+            dateEnd = (0, dayjs_1.default)(dateEnd).format('YYYY-MM-DD');
             return db('referout as r')
                 .select('r.refer_date')
                 .count('r.vn as cases')
@@ -1683,8 +1683,8 @@ class HisHosxpv4Model {
     }
     async sumReferIn(db, dateStart, dateEnd) {
         try {
-            dateStart = (0, moment_1.default)(dateStart).format('YYYY-MM-DD');
-            dateEnd = (0, moment_1.default)(dateEnd).format('YYYY-MM-DD');
+            dateStart = (0, dayjs_1.default)(dateStart).format('YYYY-MM-DD');
+            dateEnd = (0, dayjs_1.default)(dateEnd).format('YYYY-MM-DD');
             const hospCode = await this.hospCodeFromTable(db);
             return db('referin')
                 .leftJoin('ovst', 'referin.vn', 'ovst.vn')
@@ -1749,12 +1749,12 @@ class HisHosxpv4Model {
     }
     concurrentIPDByWard(db, date) {
         try {
-            const dateStart = (0, moment_1.default)(date)
-                .locale('TH')
+            const dateStart = (0, dayjs_1.default)(date)
+                .locale('th')
                 .startOf('hour')
                 .format('YYYY-MM-DD HH:mm:ss');
-            const dateEnd = (0, moment_1.default)(date)
-                .locale('TH')
+            const dateEnd = (0, dayjs_1.default)(date)
+                .locale('th')
                 .endOf('hour')
                 .format('YYYY-MM-DD HH:mm:ss');
             const regdatetime = getDatetimeExpr(db, 'regdate', 'regtime');
@@ -1794,7 +1794,7 @@ class HisHosxpv4Model {
     }
     concurrentIPDByClinic(db, date) {
         try {
-            const formattedDate = (0, moment_1.default)(date).locale('TH').format('YYYY-MM-DD');
+            const formattedDate = (0, dayjs_1.default)(date).locale('th').format('YYYY-MM-DD');
             let sql = db('ipt')
                 .leftJoin('iptadm', 'ipt.an', 'iptadm.an')
                 .leftJoin('ward', 'ipt.ward', 'ward.ward')
@@ -1831,7 +1831,7 @@ class HisHosxpv4Model {
     }
     async getVisitForMophAlert(db, date, isRowCount = false, start = -1, limit = 1000) {
         try {
-            date = (0, moment_1.default)(date).locale('TH').format('YYYY-MM-DD');
+            date = (0, dayjs_1.default)(date).locale('th').format('YYYY-MM-DD');
             if (isRowCount) {
                 return db('ovst').where('ovst.vstdate', date).count('ovst.vn as row_count').first();
             }

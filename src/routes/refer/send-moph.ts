@@ -4,7 +4,7 @@
 import { Knex } from 'knex';
 import * as fastify from 'fastify';
 import * as HttpStatus from 'http-status-codes';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 var http = require('http');
 var querystring = require('querystring');
 const request = require('request');
@@ -16,7 +16,7 @@ const router = (fastify, { }, next) => {
 
   // =============================================================
   fastify.get('/sending-process/:?date', async (req: any, reply: any) => {
-    const now = moment().locale('th').format('YYYY-MM-DD');
+    const now = dayjs().locale('th').format('YYYY-MM-DD');
     const trust = req.headers.host.search('localhost|127.0.0.1') > -1;
     const apiKey = process.env?.MOPH_ERP_APIKEY || process.env.NREFER_APIKEY;
     const secretKey = process.env?.MOPH_ERP_SECRETKEY || process.env.NREFER_SECRETKEY;
@@ -186,7 +186,7 @@ async function getToken(apiKey, secretKey) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      'Source-Agent': 'HISConnect-' + apiVersion + '-' + subVersion + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+      'Source-Agent': 'HISConnect-' + apiVersion + '-' + subVersion + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
       'Content-Length': Buffer.byteLength(postData)
     }
   };

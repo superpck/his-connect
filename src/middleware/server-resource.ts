@@ -1,7 +1,6 @@
 import * as si from "systeminformation";
 import * as os from 'os';
-import moment from "moment";
-
+import dayjs from '../utils/dayjs';
 export const serverInformation = () => {
   let ip: any = [];
   const networkInterfaces: any = os.networkInterfaces();
@@ -51,7 +50,7 @@ export const secondToTime = (seconds: number) => {
   second %= 60;
 
   return { 
-    dateUtc: moment().subtract(seconds, 'seconds').utc().format('YYYY-MM-DDTHH:mm:ssZ'),
+    dateUtc: dayjs().subtract(seconds, 'seconds').utc().format('YYYY-MM-DDTHH:mm:ssZ'),
     days, hours, minutes, seconds: second };
 };
 

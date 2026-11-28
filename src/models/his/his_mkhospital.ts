@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 
@@ -303,9 +303,9 @@ WHERE  date(r1.date)="${date}"`;
     }
 
     concurrentIPDByWard(db: Knex, date: any) {
-        const dateAdmitLimit = moment(date).subtract(1, 'year').format('YYYY-MM-DD');
-        const dateStart = moment(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-        const dateEnd = moment(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+        const dateAdmitLimit = dayjs(date).subtract(1, 'year').format('YYYY-MM-DD');
+        const dateStart = dayjs(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+        const dateEnd = dayjs(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
         let sql = 'select ward as wardcode, count(an) as cases, ' +
             'SUM(CASE WHEN ip.dateTimeAdmit BETWEEN ? AND ? THEN 1 ELSE 0 END) AS new_cases, ' +
             'SUM(CASE WHEN ip.dateTimeDisc BETWEEN ? AND ? THEN 1 ELSE 0 END) AS discharge, '+

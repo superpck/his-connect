@@ -71,8 +71,7 @@
  */
 
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 1000;
 let hisHospcode = process.env.HOSPCODE;
 const hisVersion = process.env.HIS_PROVIDER.toLowerCase() == 'hosxpv3' ? '3' : '4';
@@ -279,8 +278,8 @@ export class HisHosxpv4Model {
   //select รายชื่อเพื่อแสดงทะเบียน refer
   async getReferOut(db: Knex, date: any, hospCode = hisHospcode, visitNo: string = null) {
     try {
-      date = moment(date).format('YYYY-MM-DD');
-      const limitDate = moment().subtract(1, 'months').format('YYYY-MM-DD');
+      date = dayjs(date).format('YYYY-MM-DD');
+      const limitDate = dayjs().subtract(1, 'months').format('YYYY-MM-DD');
 
       hospCode = await this.hospCodeFromTable(db);
 
@@ -2002,14 +2001,14 @@ export class HisHosxpv4Model {
     // 2) normalize date เฉพาะฟิลด์วันที่
     if (columnName === "fu_date" || columnName === "visit_date") {
       if (Array.isArray(searchValue)) {
-        searchValue = searchValue.map((d) => moment(d).format("YYYY-MM-DD"));
+        searchValue = searchValue.map((d) => dayjs(d).format("YYYY-MM-DD"));
       } else {
-        searchValue = moment(searchValue).format("YYYY-MM-DD");
+        searchValue = dayjs(searchValue).format("YYYY-MM-DD");
       }
     }
 
     // 3) build query
-    lastupdateLimit = lastupdateLimit || moment().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
+    lastupdateLimit = lastupdateLimit || dayjs().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
     let query = db({ o: "oapp" })
       .join({ p: "patient" }, "o.hn", "p.hn")
       .join({ c: "clinic" }, "c.clinic", "o.clinic")
@@ -2265,7 +2264,7 @@ export class HisHosxpv4Model {
   // verified for mysql, pg, mssql
   async getReferResult(db: Knex, visitDate: string, hospCode = hisHospcode) {
     try {
-      visitDate = moment(visitDate).format('YYYY-MM-DD');
+      visitDate = dayjs(visitDate).format('YYYY-MM-DD');
       const hospCode = await this.hospCodeFromTable(db);
 
       // ตรวจสอบชนิด database เพื่อเลือกฟังก์ชันนับตัวอักษร (MSSQL ใช้ LEN, อื่นๆ ใช้ LENGTH)
@@ -2467,8 +2466,8 @@ export class HisHosxpv4Model {
   async sumReferOut(db: Knex, dateStart: any, dateEnd: any) {
     try {
       const hospCode = await this.hospCodeFromTable(db);
-      dateStart = moment(dateStart).format('YYYY-MM-DD');
-      dateEnd = moment(dateEnd).format('YYYY-MM-DD');
+      dateStart = dayjs(dateStart).format('YYYY-MM-DD');
+      dateEnd = dayjs(dateEnd).format('YYYY-MM-DD');
       return db('referout as r')
         .select('r.refer_date')
         // หมายเหตุ: Postgres จะ return count เป็น string (bigint) 
@@ -2490,8 +2489,8 @@ export class HisHosxpv4Model {
   // verified for mysql, pg, mssql
   async sumReferIn(db: Knex, dateStart: any, dateEnd: any) {
     try {
-      dateStart = moment(dateStart).format('YYYY-MM-DD');
-      dateEnd = moment(dateEnd).format('YYYY-MM-DD');
+      dateStart = dayjs(dateStart).format('YYYY-MM-DD');
+      dateEnd = dayjs(dateEnd).format('YYYY-MM-DD');
       const hospCode = await this.hospCodeFromTable(db);
 
       return db('referin')
@@ -2565,13 +2564,13 @@ export class HisHosxpv4Model {
   concurrentIPDByWard(db: Knex, date: any) {
     try {
       // ===== 1. เตรียมช่วงเวลา (1 ชั่วโมง) =====
-      const dateStart = moment(date)
-        .locale('TH')
+      const dateStart = dayjs(date)
+        .locale('th')
         .startOf('hour')
         .format('YYYY-MM-DD HH:mm:ss');
 
-      const dateEnd = moment(date)
-        .locale('TH')
+      const dateEnd = dayjs(date)
+        .locale('th')
         .endOf('hour')
         .format('YYYY-MM-DD HH:mm:ss');
 
@@ -2663,7 +2662,7 @@ export class HisHosxpv4Model {
 
   concurrentIPDByClinic(db: Knex, date: any) {
     try {
-      const formattedDate = moment(date).locale('TH').format('YYYY-MM-DD');
+      const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
       let sql = db('ipt')
         .leftJoin('iptadm', 'ipt.an', 'iptadm.an')
         .leftJoin('ward', 'ipt.ward', 'ward.ward')
@@ -2710,7 +2709,7 @@ export class HisHosxpv4Model {
 
   async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, start = -1, limit: number = 1000) {
     try {
-      date = moment(date).locale('TH').format('YYYY-MM-DD');
+      date = dayjs(date).locale('th').format('YYYY-MM-DD');
       if (isRowCount) {
         return db('ovst').where('ovst.vstdate', date).count('ovst.vn as row_count').first();
       } else {

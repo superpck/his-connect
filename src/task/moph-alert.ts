@@ -1,4 +1,4 @@
-import moment = require("moment");
+import dayjs from '../utils/dayjs';
 import { getHospitalConfig, sendingToMoph, sendingError } from "../middleware/moph-refer";
 import hisModel from './../routes/his/hismodel';
 import { Knex } from 'knex';
@@ -28,14 +28,14 @@ export const mophAlertSurvey = async (date: any = null) => {
 
     hospitalConfig = await getHospitalConfig();
     if (!hospitalConfig || !hospitalConfig?.hospital_satisfaction || hospitalConfig?.hospital_satisfaction != 1) {
-      console.error(moment().format('HH:mm:ss'), 'MOPH Alert Process Stop: Appointment Service Disabled');
+      console.error(dayjs().format('HH:mm:ss'), 'MOPH Alert Process Stop: Appointment Service Disabled');
       return false;
     }
 
-    date = date ? moment(date).format('YYYY-MM-DD') : moment().subtract(2, 'hours').format('YYYY-MM-DD');
+    date = date ? dayjs(date).format('YYYY-MM-DD') : dayjs().subtract(2, 'hours').format('YYYY-MM-DD');
     await opdVisit(date);
-    if (moment().format('HH:mm') < '02:00') {
-      date = moment().subtract(1, 'hours').format('YYYY-MM-DD');
+    if (dayjs().format('HH:mm') < '02:00') {
+      date = dayjs().subtract(1, 'hours').format('YYYY-MM-DD');
       await opdVisit(date);
     }
     console.log('-'.repeat(70));
@@ -44,7 +44,7 @@ export const mophAlertSurvey = async (date: any = null) => {
       route_name: 'mophAlertSurvey', error_code: error.status || '500',
       error_message: error.message || ''
     });
-    console.log(moment().format('HH:mm:ss'), 'getVisitForMophAlert error', error.message);
+    console.log(dayjs().format('HH:mm:ss'), 'getVisitForMophAlert error', error.message);
     console.log('-'.repeat(70));
     return [];
   }
@@ -54,11 +54,11 @@ async function opdVisit(date: any = null) {
   let result: any = await hisModel.getVisitForMophAlert(db, date, true);
   const totalRows = result?.row_count || 0;
   if (totalRows === 0) {
-    console.log(moment().format('HH:mm:ss'), 'MOPH Alert survey: No opd visit data', date);
+    console.log(dayjs().format('HH:mm:ss'), 'MOPH Alert survey: No opd visit data', date);
     return { statusCode: 200, date, message: 'No opd visit data' };
   }
 
-  console.log(moment().format('HH:mm:ss'), 'MOPH Alert survey: Total rows to process for date', date, ':', totalRows);
+  console.log(dayjs().format('HH:mm:ss'), 'MOPH Alert survey: Total rows to process for date', date, ':', totalRows);
   let times = 0;
   let startRow = 0;
   let sentResult = [];
@@ -80,17 +80,17 @@ async function getAndSend(date: any, startRow: number = -1, limitRow: number = 1
 
     // Check which VNs already exist in cache
     const existingVns = await getExistingVns(allVns, hospcode);
-    console.log(moment().format('HH:mm:ss'), 'Found', existingVns.length, '/', allVns.length, 'VNs already sent in cache');
+    console.log(dayjs().format('HH:mm:ss'), 'Found', existingVns.length, '/', allVns.length, 'VNs already sent in cache');
 
     // Filter out VNs that were already sent
     const filteredRows = rows.filter((row: any) => !existingVns.includes(row.vn));
 
     if (filteredRows.length === 0) {
-      console.log(moment().format('HH:mm:ss'), 'send moph alert', 'All VNs already sent.');
+      console.log(dayjs().format('HH:mm:ss'), 'send moph alert', 'All VNs already sent.');
       return { statusCode: 200, message: 'All VNs already sent' };
     }
 
-    console.log(moment().format('HH:mm:ss'), 'Sending', filteredRows.length, 'new VNs to MOPH');
+    console.log(dayjs().format('HH:mm:ss'), 'Sending', filteredRows.length, 'new VNs to MOPH');
 
     // Add hospcode to rows
     const await_minute = hospitalConfig.satisfaction_await || 60;
@@ -98,15 +98,15 @@ async function getAndSend(date: any, startRow: number = -1, limitRow: number = 1
       return {
         ...item,
         await_minute,
-        date_alert_request: moment(item.date_service).add(await_minute, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
-        date_service: moment(item.date_service).format('YYYY-MM-DD'),
+        date_alert_request: dayjs(item.date_service).add(await_minute, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
+        date_service: dayjs(item.date_service).format('YYYY-MM-DD'),
         hospcode
       };
     });
 
     // Send to MOPH
     let result: any = await sendingToMoph('/save-moph-alert', rowsToSend);
-    console.log(moment().format('HH:mm:ss'), `send moph alert ${rowsToSend.length} rows, result status:`, result.statusCode || '', result.message || '');
+    console.log(dayjs().format('HH:mm:ss'), `send moph alert ${rowsToSend.length} rows, result status:`, result.statusCode || '', result.message || '');
     result.resultList = result?.resultList.map((item: any) => { delete item?.result; return item; })
 
     // If successful, insert sent VNs into cache
@@ -120,7 +120,7 @@ async function getAndSend(date: any, startRow: number = -1, limitRow: number = 1
 
     return result;
   } else {
-    console.log(moment().format('HH:mm:ss'), 'send moph alert', 'No opd visit data');
+    console.log(dayjs().format('HH:mm:ss'), 'send moph alert', 'No opd visit data');
 
     // Still run cleanup even if no data to send
     await cleanupOldRecords(2);

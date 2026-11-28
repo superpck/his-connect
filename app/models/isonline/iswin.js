@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IswinModel = void 0;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const dbName = process.env.DB_NAME;
 const defaultHCode = process.env.HOSPCODE;
 class IswinModel {
@@ -204,7 +204,7 @@ class IswinModel {
             await db('is_deleted').insert({
                 is_id: isData[0].id,
                 hcode: isData[0].hosp,
-                date: (0, moment_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss')
+                date: (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss')
             });
         }
         return db('is')

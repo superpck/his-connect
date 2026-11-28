@@ -6,7 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getNReferToken = void 0;
 exports.authenticateRequest = authenticateRequest;
 const http_status_codes_1 = require("http-status-codes");
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const axios_1 = __importDefault(require("axios"));
 const package_json_1 = require("../../package.json");
 const utils_1 = require("../utils/utils");
@@ -23,7 +23,7 @@ async function authenticateRequest(request, reply) {
         request.user = await request.jwtVerify();
     }
     catch (err) {
-        console.error((0, moment_1.default)().format('HH:mm:ss.SSS'), request.ipAddr, 'Error client try to access API ' + http_status_codes_1.StatusCodes.UNAUTHORIZED, `message: '${err.message}'`);
+        console.error((0, dayjs_1.default)().format('HH:mm:ss.SSS'), request.ipAddr, 'Error client try to access API ' + http_status_codes_1.StatusCodes.UNAUTHORIZED, `message: '${err.message}'`);
         return reply.code(http_status_codes_1.StatusCodes.UNAUTHORIZED).send({
             statusCode: http_status_codes_1.StatusCodes.UNAUTHORIZED,
             message: (0, http_status_codes_1.getReasonPhrase)(http_status_codes_1.StatusCodes.UNAUTHORIZED)
@@ -35,7 +35,7 @@ const getNReferToken = async (ip = null) => {
         const tokenArray = nReferToken.split('.');
         if (tokenArray.length === 3) {
             const payload = JSON.parse(Buffer.from(tokenArray[1], 'base64').toString());
-            if (payload?.exp && (0, moment_1.default)(payload?.exp).format('X') > (0, moment_1.default)().add(4, 'minutes').format('X')) {
+            if (payload?.exp && (0, dayjs_1.default)(payload?.exp).format('X') > (0, dayjs_1.default)().add(4, 'minutes').format('X')) {
                 return nReferToken;
             }
         }
@@ -48,13 +48,13 @@ const getNReferToken = async (ip = null) => {
     const bodyData = {
         ip,
         apiKey, secretKey, hospcode,
-        processPid: process.pid, dateTime: (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss'),
+        processPid: process.pid, dateTime: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
         sourceApiName: 'HIS-connect', apiVersion: package_json_1.version, subVersion: package_json_1.subVersion,
         hisProvider: process.env.HIS_PROVIDER
     };
     const headers = {
         'Content-Type': 'application/json',
-        'Source-Agent': 'HISConnect-' + package_json_1.version + '-' + package_json_1.subVersion + '-' + (hospcode || 'hosp') + '-' + (0, moment_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'Source-Agent': 'HISConnect-' + package_json_1.version + '-' + package_json_1.subVersion + '-' + (hospcode || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.post(url, bodyData, { headers });

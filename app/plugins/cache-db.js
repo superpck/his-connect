@@ -7,7 +7,7 @@ exports.getCacheStats = exports.cleanupOldRecords = exports.insertSentVns = expo
 const knex_1 = __importDefault(require("knex"));
 const path = require("path");
 const fs = require("fs");
-const moment = require("moment");
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const DATA_DIR = path.join(__dirname, '../../data');
 const DB_PATH = path.join(DATA_DIR, 'moph_alert_cache.db');
 if (!fs.existsSync(DATA_DIR)) {
@@ -113,7 +113,7 @@ const insertSentVns = async (vns, hospcode) => {
         if (!vns || vns.length === 0) {
             return true;
         }
-        const dateSent = moment().format('YYYY-MM-DD HH:mm:ss');
+        const dateSent = (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss');
         const records = vns.map(vn => ({
             vn,
             hospcode,
@@ -135,7 +135,7 @@ const cleanupOldRecords = async (days = 2) => {
         if (!db) {
             return 0;
         }
-        const cutoffDate = moment().subtract(days, 'days').format('YYYY-MM-DD HH:mm:ss');
+        const cutoffDate = (0, dayjs_1.default)().subtract(days, 'days').format('YYYY-MM-DD HH:mm:ss');
         const deletedCount = await db('moph_alert_sent')
             .where('date_sent', '<', cutoffDate)
             .del();

@@ -9,8 +9,8 @@ const configFile = path.join(__dirname, '../../config');
 
 export async function checkConfig() {
   await checkConfigFile();
-  await testConnectHIS();
   await checkConfigKey();
+  await testConnectHIS();
 }
 
 const testConnectHIS = async () => {

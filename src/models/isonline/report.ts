@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const CODE_PATTERN = /^[A-Za-z0-9_-]{1,20}$/;
 
 export function buildReportQuery(reportSql: string, wrapperSql: string, columnsGroup: string, conditions: {
@@ -13,7 +12,7 @@ export function buildReportQuery(reportSql: string, wrapperSql: string, columnsG
   if (!CODE_PATTERN.test(conditions.hospCode)) {
     throw new Error('Invalid hospital code');
   }
-  if (!moment(conditions.date1, 'YYYY-MM-DD', true).isValid() || !moment(conditions.date2, 'YYYY-MM-DD', true).isValid()) {
+  if (!dayjs(conditions.date1, 'YYYY-MM-DD', true).isValid() || !dayjs(conditions.date2, 'YYYY-MM-DD', true).isValid()) {
     throw new Error('Invalid report date');
   }
   if (conditions.region && !CODE_PATTERN.test(conditions.region)) {

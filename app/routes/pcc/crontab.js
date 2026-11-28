@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 var fastify = require('fastify');
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 var fs = require('fs');
 var http = require('http');
 var querystring = require('querystring');
@@ -17,8 +17,8 @@ let reqToken = {};
 let crontabConfig;
 let apiVersion = '-';
 async function sendMoph(req, reply, db) {
-    const dateNow = (0, moment_1.default)().locale('th').format('YYYY-MM-DD');
-    sentContent = (0, moment_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
+    const dateNow = (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD');
+    sentContent = (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
     reqToken = await getToken();
     if (reqToken && reqToken.statusCode === 200 && reqToken.token) {
         dcToken = reqToken.token;
@@ -30,17 +30,17 @@ async function sendMoph(req, reply, db) {
         writeResult(resultText, sentContent);
         return false;
     }
-    const hourNow = +(0, moment_1.default)().locale('th').get('hours');
-    const minuteNow = +(0, moment_1.default)().locale('th').get('minutes');
+    const hourNow = +(0, dayjs_1.default)().locale('th').get('hours');
+    const minuteNow = +(0, dayjs_1.default)().locale('th').get('minutes');
     if ((hourNow == 1 || hourNow == 8 || hourNow == 12 || hourNow == 18 || hourNow == 22)
         && minuteNow - 1 < +process.env.NREFER_AUTO_SEND_EVERY_MINUTE) {
-        const date = (0, moment_1.default)().locale('th').subtract(1, 'days').format('YYYY-MM-DD');
+        const date = (0, dayjs_1.default)().locale('th').subtract(1, 'days').format('YYYY-MM-DD');
         await getService(db, date);
     }
     else if (hourNow == 3 && minuteNow - 1 < +process.env.NREFER_AUTO_SEND_EVERY_MINUTE) {
-        let oldDate = (0, moment_1.default)(dateNow).subtract(7, 'days').format('YYYY-MM-DD');
+        let oldDate = (0, dayjs_1.default)(dateNow).subtract(7, 'days').format('YYYY-MM-DD');
         while (oldDate < dateNow) {
-            oldDate = (0, moment_1.default)(oldDate).add(1, 'days').format('YYYY-MM-DD');
+            oldDate = (0, dayjs_1.default)(oldDate).add(1, 'days').format('YYYY-MM-DD');
         }
     }
     const sendDataCenter = await getService(db, dateNow);
@@ -57,7 +57,7 @@ async function getService(db, date) {
     };
     const rows = await hismodel_1.default.getService(db, 'date_serv', date);
     sentContent += '  - service = ' + rows.length + '\r';
-    const d_update = (0, moment_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss');
+    const d_update = (0, dayjs_1.default)().locale('th').format('YYYY-MM-DD HH:mm:ss');
     if (rows && rows.length) {
         sentResult.service.success = rows.length;
         for (const row of rows) {
@@ -68,7 +68,7 @@ async function getService(db, date) {
             await getDrugOpd(db, row.SEQ || row.seq, sentResult);
         }
     }
-    console.log((0, moment_1.default)().format('HH:mm:ss'), ' Data Center sent result ', sentResult);
+    console.log((0, dayjs_1.default)().format('HH:mm:ss'), ' Data Center sent result ', sentResult);
     return sentResult;
 }
 async function person(db, pid, sentResult) {
@@ -158,7 +158,7 @@ async function sendToApi(path, dataArray) {
     const mophUrl = fixedUrl.split('/');
     const dataSending = querystring.stringify({
         hospcode: hcode, data: JSON.stringify(dataArray),
-        processPid: process.pid, dateTime: (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss'),
+        processPid: process.pid, dateTime: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
         sourceApiName: 'HIS-connect version ' + apiVersion
     });
     const options = {
@@ -172,7 +172,7 @@ async function sendToApi(path, dataArray) {
         },
         body: {
             hospcode: hcode, data: dataArray,
-            processPid: process.pid, dateTime: (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss'),
+            processPid: process.pid, dateTime: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
             sourceApiName: 'HIS connect version',
             sourceApiVersion: apiVersion
         }

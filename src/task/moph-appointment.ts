@@ -1,5 +1,5 @@
-import moment = require('moment');
-console.log(moment().format('HH:mm:ss'), 'Start MOPH Appointment Task');
+import dayjs from '../utils/dayjs';
+console.log(dayjs().format('HH:mm:ss'), 'Start MOPH Appointment Task');
 
 import { Knex } from 'knex';
 import { sendingToMoph, getHospitalConfig, sendingError } from '../middleware/moph-refer';
@@ -28,7 +28,7 @@ async function createAppointmentTable() {
         table.unique(['vn', 'clinic']);
         table.index(['date_serv']);
       });
-      console.log(moment().format('HH:mm:ss'), 'Created appointment_sent table');
+      console.log(dayjs().format('HH:mm:ss'), 'Created appointment_sent table');
     }
   } catch (error) {
     _cacheOk = false;
@@ -41,12 +41,12 @@ async function createAppointmentTable() {
 async function cleanOldRecords() {
   if (!_cacheOk) return;
   try {
-    const twoDaysAgo = moment().subtract(2, 'days').format('YYYY-MM-DD');
+    const twoDaysAgo = dayjs().subtract(2, 'days').format('YYYY-MM-DD');
     const deleted = await cacheDb('appointment_sent')
       .where('date_serv', '<', twoDaysAgo)
       .delete();
     if (deleted > 0) {
-      console.log(moment().format('HH:mm:ss'), `Cleaned ${deleted} old records before ${twoDaysAgo}`);
+      console.log(dayjs().format('HH:mm:ss'), `Cleaned ${deleted} old records before ${twoDaysAgo}`);
     }
   } catch (error) {
     console.error('Error cleaning old records:', error.message);
@@ -97,11 +97,11 @@ const process = async (date: any = null) => {
     isAlertAppointment = hospitalConfig.configure?.moph_appointment?.alert_after_service == 1 || hospitalConfig.configure?.moph_appointment?.alert_before == 1 ? true : false;
   }
   if (!isAlertAppointment) {
-    console.error(moment().format('HH:mm:ss'), 'MOPH Alert for Appointment Process: Appointment Service Disabled');
+    console.error(dayjs().format('HH:mm:ss'), 'MOPH Alert for Appointment Process: Appointment Service Disabled');
     return false;
   }
 
-  date = date || moment().subtract(30, 'minutes').format('YYYY-MM-DD');
+  date = date || dayjs().subtract(30, 'minutes').format('YYYY-MM-DD');
   console.log('');
   const result = await getData(date);
   console.log('-'.repeat(70));
@@ -110,10 +110,10 @@ const process = async (date: any = null) => {
 
 async function getData(date: string) {
   try {
-    date = moment(date).format('YYYY-MM-DD');
+    date = dayjs(date).format('YYYY-MM-DD');
     let opdVisit = await hisModel.getAppointment(db, 'visit_date', date);
     if (opdVisit.length > 0) {
-      console.log(moment().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'Found Records:', opdVisit.length);
+      console.log(dayjs().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'Found Records:', opdVisit.length);
       let skippedCount = 0;
       let sentResult: any[] = [];
       for (let row of opdVisit) {
@@ -125,8 +125,8 @@ async function getData(date: string) {
         }
         row.clinic = row?.clinic || row?.cliniccode;
         row.seq = row.vn || row.seq;
-        row.date_serv = moment(row.visit_date || row.date_serv).isValid() ? moment(row.visit_date || row.date_serv).format('YYYY-MM-DD') : null;
-        row.apdate = moment(row.apdate).isValid() ? moment(row.apdate).format('YYYY-MM-DD') : null;
+        row.date_serv = dayjs(row.visit_date || row.date_serv).isValid() ? dayjs(row.visit_date || row.date_serv).format('YYYY-MM-DD') : null;
+        row.apdate = dayjs(row.apdate).isValid() ? dayjs(row.apdate).format('YYYY-MM-DD') : null;
         row.hospcode = hospitalConfig.hospitalcode || row.hospcode;
         row.hospcode9 = hospitalConfig.code9 || row.hcode9;
 
@@ -145,18 +145,18 @@ async function getData(date: string) {
           await markAsSent(row);
         }
       };
-      console.log(moment().format('HH:mm:ss'), 'MOPH Appointment Sent:', sentResult.length, 'Skipped:', skippedCount);
-      // console.log(moment().format('HH:mm:ss'), 'MOPH Appointment Sent VN:', opdVisit[0].seq, sentResult.message || sentResult);
-      console.log(moment().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'Sent Records:', sentResult.length, '/', opdVisit.length);
+      console.log(dayjs().format('HH:mm:ss'), 'MOPH Appointment Sent:', sentResult.length, 'Skipped:', skippedCount);
+      // console.log(dayjs().format('HH:mm:ss'), 'MOPH Appointment Sent VN:', opdVisit[0].seq, sentResult.message || sentResult);
+      console.log(dayjs().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'Sent Records:', sentResult.length, '/', opdVisit.length);
     } else {
-      console.log(moment().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'No Records Found');
+      console.log(dayjs().format('HH:mm:ss'), 'MOPH Appointment Process Date:', date, 'No Records Found');
     }
   } catch (error: any) {
     sendingError({
       route_name: 'moph-appointment', error_code: error.status || '500',
       error_message: error.message || ''
     });
-    console.error(moment().format('HH:mm:ss'), 'MOPH Appointment Process Error:', error.message || error);
+    console.error(dayjs().format('HH:mm:ss'), 'MOPH Appointment Process Error:', error.message || error);
     return error;
   }
 }

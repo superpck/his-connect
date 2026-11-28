@@ -1,4 +1,4 @@
-import moment from 'moment';
+import dayjs from '../utils/dayjs';
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 let shell = require("shelljs");
 var crypto = require('crypto');
@@ -21,7 +21,7 @@ const router = (fastify, { }, next) => {
     const runtimeEnv = await detectRuntimeEnvironment();
     let returnData: any = {
       status: 200, statusCode: 200, ok: true,
-      date: moment().format('YYYY-MM-DD HH:mm:ss'),
+      date: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       apiName: global.appDetail.name,
       version: global.appDetail.version,
       subVersion: global.appDetail.subVersion,
@@ -47,7 +47,7 @@ const router = (fastify, { }, next) => {
   fastify.post('/', { preHandler: [fastify.authenticate] }, async (req: any, reply: any) => {
     let res: any = {
       statusCode: 200,
-      date: moment().format('YYYY-MM-DD HH:mm:ss'),
+      date: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       apiName: global.appDetail.name,
       version: global.appDetail.version,
       subVersion: global.appDetail.subVersion,
@@ -95,7 +95,7 @@ const router = (fastify, { }, next) => {
     }
 
     if (isValidRequestKey(key)) {
-      const now = moment().locale('th').format('YYYYMMDDTHHmmss');
+      const now = dayjs().locale('th').format('YYYYMMDDTHHmmss');
       const appkey = crypto.createHash('sha256').update(now + process.env.REQUEST_KEY).digest('hex');
       var skey = crypto.createHash('md5').update(now + key).digest('hex');
       const token = fastify.jwt.sign({
@@ -205,23 +205,23 @@ const router = (fastify, { }, next) => {
 
       const configFileName = 'config';
       const configFileNameBak = configFileName + '_' +
-        moment().locale('th').format('YYYYMMDD_HHmmss') + '.bak';
+        dayjs().locale('th').format('YYYYMMDD_HHmmss') + '.bak';
 
       const resultRename = await renameFile(configFileName, configFileNameBak);
-      console.log('====> resultRename', resultRename, moment().locale('th').format('HH:mm:ss.SS'));
+      console.log('====> resultRename', resultRename, dayjs().locale('th').format('HH:mm:ss.SSS'));
 
       const resultSaveConfig = await saveConfig(req.raw['ip'], body, userInfo, configFileName, configFileNameBak);
-      console.log('====> resultSaveConfig', resultSaveConfig, moment().locale('th').format('HH:mm:ss.SS'));
+      console.log('====> resultSaveConfig', resultSaveConfig, dayjs().locale('th').format('HH:mm:ss.SSS'));
 
       if (+body.api.AUTO_RESTART === 1 && body.api.START_TOOL === 'pm2') {
 
         reloadPM2(body.api)
           .then(resultRestartPm2 => {
-            console.log('====> resultRestartPM2', resultRestartPm2, moment().locale('th').format('HH:mm:ss.SS'));
+            console.log('====> resultRestartPM2', resultRestartPm2, dayjs().locale('th').format('HH:mm:ss.SSS'));
             reply.status(StatusCodes.OK).send({ statusCode: StatusCodes.OK, message: resultRestartPm2 })
           })
           .catch(err => {
-            console.log('====> resultRestartPM2', err, moment().locale('th').format('HH:mm:ss.SS'));
+            console.log('====> resultRestartPM2', err, dayjs().locale('th').format('HH:mm:ss.SSS'));
             reply.status(StatusCodes.OK).send({ statusCode: StatusCodes.OK, message: err })
           });
 
@@ -289,7 +289,7 @@ const router = (fastify, { }, next) => {
 
     reply.send({
       statusCode: 200,
-      date_response: moment().locale('th').format('YYYY-MM-DD HH:mm:ss'),
+      date_response: dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss'),
       serviceName: 'HIS Connection API',
       startServer: startServer,
       hospcode: process.env.HOSPCODE,
@@ -391,7 +391,7 @@ const router = (fastify, { }, next) => {
   async function saveConfig(ip, body, userInfo, configFileName, configFileNameBak) {
     return new Promise(async (resolve, reject) => {
       let content = "// FIle: " + configFileName + "\r\n";
-      content += "// Date: " + moment().locale('th').format('YYYY-MM-DD HH:mm:ss') + "\r\n";
+      content += "// Date: " + dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss') + "\r\n";
       content += "// ผู้แก้ไข " + userInfo.fullname + ' ' +
         userInfo.position + userInfo.position_level + "\r\n";
       content += "// IP: " + ip + "\r\n";
@@ -488,7 +488,7 @@ const router = (fastify, { }, next) => {
         return reject(new Error('Invalid PM2_NAME'));
       }
 
-      console.log(' ====> restart PM2:', pm2Name, moment().locale('th').format('HH:mm:ss.SS'));
+      console.log(' ====> restart PM2:', pm2Name, dayjs().locale('th').format('HH:mm:ss.SSS'));
       await shell.exec('tsc');
       await shell.exec("find ./app -name '*.map' -type f -delete");
       await shell.exec('pm2 flush');
@@ -501,11 +501,11 @@ const router = (fastify, { }, next) => {
 
       // Run pm2 via execFile with an argument array (no shell interpolation) instead of a shell string.
       execFile('pm2', ['scale', pm2Name, String(pm2Instance)], (err: any, stdout: any, stderr: any) => {
-        console.log(' ====> shellScaling', pm2Name, pm2Instance, stdout || stderr, moment().locale('th').format('HH:mm:ss.SS'));
+        console.log(' ====> shellScaling', pm2Name, pm2Instance, stdout || stderr, dayjs().locale('th').format('HH:mm:ss.SSS'));
       });
 
       execFile('pm2', ['restart', pm2Name], (err: any, stdout: any, stderr: any) => {
-        console.log(' ====> shellCode', pm2Name, stdout || stderr, err, moment().locale('th').format('HH:mm:ss.SS'));
+        console.log(' ====> shellCode', pm2Name, stdout || stderr, err, dayjs().locale('th').format('HH:mm:ss.SSS'));
         resolve(true);
       });
     });

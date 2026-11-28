@@ -1,6 +1,5 @@
 import { Knex } from "knex";
-import moment from "moment";
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 500;
 const dbName = process.env.THAI_REFER_DB_NAME;
 const dbClient = process.env.THAI_REFER_DB_CLIENT;

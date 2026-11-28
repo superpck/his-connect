@@ -1,5 +1,5 @@
 import axios from 'axios';
-import moment = require('moment');
+import dayjs from '../utils/dayjs';
 import { createHash } from 'crypto';
 import zlib from 'zlib';
 import { promisify } from 'util';
@@ -49,17 +49,17 @@ function getErrorMessage(error: any) {
 }
 
 function logRequestStart(label: string, purpose: string, timeoutMs: number) {
-  console.info(`${moment().format('HH:mm:ss')} ${label} start${purpose ? ` (${purpose})` : ''}, timeout=${timeoutMs}ms`);
+  console.info(`${dayjs().format('HH:mm:ss')} ${label} start${purpose ? ` (${purpose})` : ''}, timeout=${timeoutMs}ms`);
 }
 
 function logRequestResult(label: string, purpose: string, startTime: number, error?: any) {
   const elapsedMs = getElapsedMs(startTime);
   if (error) {
-    console.error(`${moment().format('HH:mm:ss')} ${label} fail${purpose ? ` (${purpose})` : ''} after ${elapsedMs}ms: ${getErrorMessage(error)}`);
+    console.error(`${dayjs().format('HH:mm:ss')} ${label} fail${purpose ? ` (${purpose})` : ''} after ${elapsedMs}ms: ${getErrorMessage(error)}`);
     return;
   }
 
-  console.info(`${moment().format('HH:mm:ss')} ${label} success${purpose ? ` (${purpose})` : ''} in ${elapsedMs}ms`);
+  console.info(`${dayjs().format('HH:mm:ss')} ${label} success${purpose ? ` (${purpose})` : ''} in ${elapsedMs}ms`);
 }
 
 export const getReferToken = async (options: RequestOptions = {}) => {
@@ -69,9 +69,9 @@ export const getReferToken = async (options: RequestOptions = {}) => {
 }
 
 export const getHospitalConfig = async (options: RequestOptions = {}) => {
-  const now = moment();
+  const now = dayjs();
   if (hospitalConfig) {
-    const configTime = moment(hospitalConfig.fetchTime || null);
+    const configTime = dayjs(hospitalConfig.fetchTime || null);
     const diff = now.diff(configTime, 'minutes');
     if (diff < 12) {
       return hospitalConfig;
@@ -124,7 +124,7 @@ export const getIoTDevice = async (parameterData: any | null = null) => {
   const headers = {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + nReferToken,
-    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.post(url, parameterData, { headers });
@@ -150,7 +150,7 @@ export const saveIoTData = async (parameterData: any | null = null) => {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + nReferToken,
     'content-encoding': 'gzip',
-    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.post(url, parameterData, { headers });
@@ -191,7 +191,7 @@ export const sendingToMoph = async (uri: string, dataArray: any) => {
   const bodyData = {
     ip: crontabConfig['client_ip'] || '127.0.0.1',
     hospcode: hcode, data: JSON.stringify(dataArray),
-    processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+    processPid: process.pid, dateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     sourceApiName: 'HIS-connect', apiVersion: crontabConfig.version || packageJson?.version, subVersion: crontabConfig.subVersion || packageJson?.subVersion,
     hisProvider: process.env.HIS_PROVIDER
   };
@@ -205,7 +205,7 @@ export const sendingToMoph = async (uri: string, dataArray: any) => {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + nReferToken,
     'content-encoding': 'gzip',
-    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.post(url, compressedBody, { headers });
@@ -218,7 +218,7 @@ export const sendingToMoph = async (uri: string, dataArray: any) => {
 
 export const updateHISAlive = async (dataArray: any) => {
   const hashedApiKey = createHash('sha1')
-    .update((process.env.REQUEST_KEY || '') + (dataArray.hospcode || '') + (dataArray.his || '') + moment().format('YYYY-MM-DD HH:mm:ss'))
+    .update((process.env.REQUEST_KEY || '') + (dataArray.hospcode || '') + (dataArray.his || '') + dayjs().format('YYYY-MM-DD HH:mm:ss'))
     .digest('hex');
   dataArray.apikey = hashedApiKey;
 
@@ -250,7 +250,7 @@ export const checkAdminRequest = async () => {
     'client-ip': apiIp.ip,
     'provider': process.env.HIS_PROVIDER,
     'Authorization': 'Bearer ' + nReferToken,
-    'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.get(url, { headers });
@@ -289,7 +289,7 @@ export const checkSignInCode = async (code: string) => {
   const headers = {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + nReferToken,
-    'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.get(url, { headers });
@@ -344,7 +344,7 @@ export const sendingError = async (dataArray: any) => {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + nReferToken,
     'content-encoding': 'gzip',
-    'Source-Agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'Source-Agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
   try {
     const { status, data } = await axios.post(url, compressedBody, {
@@ -364,7 +364,7 @@ function createPostData(dataArray: any) {
   return {
     ip: crontabConfig['client_ip'] || ip?.ip || '127.0.0.1',
     hospcode: hcode, data: JSON.stringify(dataArray),
-    processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+    processPid: process.pid, dateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     sourceApiName: 'HIS-connect', apiVersion: crontabConfig.version, subVersion: crontabConfig.subVersion,
     hisProvider: process.env.HIS_PROVIDER
   };
@@ -379,7 +379,7 @@ function createHeaders(token: string = null) {
       (crontabConfig.version || 'x') + '-' +
       (crontabConfig.subVersion || 'x') + '-' +
       (process.env.HOSPCODE || 'hosp') + '-' +
-      moment().format('x') + '-' +
+      dayjs().format('x') + '-' +
       Math.random().toString(36).substring(2, 10)
   };
   if (token) {

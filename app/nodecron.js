@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = cronjob;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("./utils/dayjs"));
 const moph_erp_1 = require("./task/moph-erp");
 const moph_iot_1 = __importDefault(require("./task/moph-iot"));
 const moph_alert_1 = require("./task/moph-alert");
@@ -20,7 +20,7 @@ const UATMode = process.env.UAT_MODE || null;
 const cronjobStartupTimeoutMs = Math.max(1000, +(process.env.CRONJOB_STARTUP_TIMEOUT_MS || 12000));
 const LEADER_RECHECK_EVERY_TICKS = 5;
 function runScheduledJobs(timingSchedule, random) {
-    const now = (0, moment_1.default)();
+    const now = (0, dayjs_1.default)();
     const minuteNow = now.minute();
     const hourNow = now.hour();
     const minuteSinceMidnight = hourNow * 60 + minuteNow;
@@ -57,7 +57,7 @@ function runScheduledJobs(timingSchedule, random) {
     const isonline = timingSchedule['isonline'];
     if (isonline.autosend && minuteSinceMidnight % isonline.minute === 0) {
         (0, jobRunner_1.runJob)('sendISOnline', () => {
-            console.log(`${(0, moment_1.default)().locale('th').format('HH:mm:ss')} start cronjob 'isonline' on PID ${process.pid}`);
+            console.log(`${(0, dayjs_1.default)().locale('th').format('HH:mm:ss')} start cronjob 'isonline' on PID ${process.pid}`);
             return require('./routes/isonline/crontab')(undefined, undefined, global.dbISOnline, isonline);
         });
     }
@@ -85,7 +85,7 @@ async function cronjob(fastify) {
     }
     (0, leader_1.updateProcessState)();
     (0, leader_1.logProcessState)();
-    const secondNow = (0, moment_1.default)().seconds();
+    const secondNow = (0, dayjs_1.default)().second();
     const timingSch = `${secondNow} * * * * *`;
     const random = {
         minute: 10 + (Math.ceil(Math.random() * 10) || 1),

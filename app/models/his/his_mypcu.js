@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HisMyPcuModel = void 0;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 class HisMyPcuModel {
@@ -206,7 +206,7 @@ class HisMyPcuModel {
     }
     getReferResult(db, visitDate, hospCode = hcode) {
         let ret = [];
-        visitDate = (0, moment_1.default)(visitDate).format('YYYY-MM-DD');
+        visitDate = (0, dayjs_1.default)(visitDate).format('YYYY-MM-DD');
         return [];
     }
     async getProvider(db, columnName, searchNo, hospCode = hcode) {

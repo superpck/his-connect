@@ -1,4 +1,4 @@
-import moment from 'moment';
+import dayjs from '../utils/dayjs';
 import { Knex } from 'knex';
 import { sendingToMoph, getHospitalConfig, sendingError } from '../middleware/moph-refer';
 import hisModel from './../routes/his/hismodel';
@@ -24,7 +24,7 @@ async function createIotServiceTable() {
         table.index(['date_serv']);
         table.index(['sent_at']);
       });
-      console.log(moment().format('HH:mm:ss'), 'Created iot_service table');
+      console.log(dayjs().format('HH:mm:ss'), 'Created iot_service table');
     }
   } catch (error) {
     _cacheOk = false;
@@ -37,12 +37,12 @@ async function createIotServiceTable() {
 async function cleanOldRecords() {
   if (!_cacheOk) return;
   try {
-    const twoDaysAgo = moment().subtract(48, 'hours').format('YYYY-MM-DD HH:mm:ss');
+    const twoDaysAgo = dayjs().subtract(48, 'hours').format('YYYY-MM-DD HH:mm:ss');
     const deleted = await cacheDb('iot_service')
       .where('sent_at', '<', twoDaysAgo)
       .delete();
     if (deleted > 0) {
-      console.log(moment().format('HH:mm:ss'), `Cleaned ${deleted} old IoT records before ${twoDaysAgo}`);
+      console.log(dayjs().format('HH:mm:ss'), `Cleaned ${deleted} old IoT records before ${twoDaysAgo}`);
     }
   } catch (error) {
     console.error('Error cleaning old IoT records:', error.message);
@@ -86,13 +86,13 @@ const processIoT = async (date: any = null) => {
   await cleanOldRecords();
   hospitalConfig = await getHospitalConfig();
   if (!hospitalConfig || !hospitalConfig.configure || !hospitalConfig.configure?.iot_service || hospitalConfig.configure?.iot_service?.enable != 1) {
-    console.error(moment().format('HH:mm:ss'), 'MOPH IoT Process Stop: IoT Service Disabled');
+    console.error(dayjs().format('HH:mm:ss'), 'MOPH IoT Process Stop: IoT Service Disabled');
     return false;
   }
 
-  date = date || moment();
-  const dateStart = moment(date).subtract(6, 'hours').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-  const dateEnd = moment(date).subtract(6, 'hours').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+  date = date || dayjs();
+  const dateStart = dayjs(date).subtract(6, 'hours').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+  const dateEnd = dayjs(date).subtract(6, 'hours').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
 
   console.log(' ');
   const result = await getData(dateStart, dateEnd);
@@ -102,7 +102,7 @@ const processIoT = async (date: any = null) => {
 
 async function getData(dateStart: string, dateEnd: string) {
   try {
-    let date = moment(dateStart).format('YYYY-MM-DD');
+    let date = dayjs(dateStart).format('YYYY-MM-DD');
     do {
       let opdVisit = await hisModel.getService(db, 'date_serv', date);
       let rows = (opdVisit ? (opdVisit || []) : []).filter((row: any) =>
@@ -112,7 +112,7 @@ async function getData(dateStart: string, dateEnd: string) {
       ); // typeout 1=ตรวจแล้ว 2=Admit, cid ต้องเป็นเลข 13 หลัก (หมอพร้อม Alert)
       if (rows.length > 0) {
         let sentResults = [];
-        console.log(moment().format('HH:mm:ss'), 'MOPH IoT Process:', date, ' founded:', opdVisit.length, 'rows');
+        console.log(dayjs().format('HH:mm:ss'), 'MOPH IoT Process:', date, ' founded:', opdVisit.length, 'rows');
 
         let recno = 0;
         for (let row of rows) {
@@ -137,12 +137,12 @@ async function getData(dateStart: string, dateEnd: string) {
           }
 
           row.dob = row.dob || row.birth || null;
-          row.dob = moment(row.dob).isValid() ? moment(row.dob).format('YYYY-MM-DD') : null;
-          row.date_serv = moment(row.date_serv).format('YYYY-MM-DD');
+          row.dob = dayjs(row.dob).isValid() ? dayjs(row.dob).format('YYYY-MM-DD') : null;
+          row.date_serv = dayjs(row.date_serv).format('YYYY-MM-DD');
           if (row.time_servlength > 3 && row.time_serv.indexOf(':') === -1) {
             row.time_serv = row.time_serv ? row.time_serv.replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2:$3') : '';
           }
-          row.datetime_serv = moment(row.date_serv + ' ' + (row.time_serv || '')).format('YYYY-MM-DD HH:mm:ss');
+          row.datetime_serv = dayjs(row.date_serv + ' ' + (row.time_serv || '')).format('YYYY-MM-DD HH:mm:ss');
           const sentResult = await sendingToMoph('/save-service', row);
           
           // บันทึกประวัติการส่ง
@@ -152,12 +152,12 @@ async function getData(dateStart: string, dateEnd: string) {
 
           sentResults.push({ rowno: ++recno, ...sentResult, vn: row.seq });
         };
-        console.log(moment().format('HH:mm:ss'), 'MOPH IoT Process Date:', date, 'service:', opdVisit.length, 'records, Sent:', sentResults.length, 'records');
+        console.log(dayjs().format('HH:mm:ss'), 'MOPH IoT Process Date:', date, 'service:', opdVisit.length, 'records, Sent:', sentResults.length, 'records');
       } else {
-        console.log(moment().format('HH:mm:ss'), 'MOPH IoT Process Date:', date, 'No Records Found');
+        console.log(dayjs().format('HH:mm:ss'), 'MOPH IoT Process Date:', date, 'No Records Found');
       }
-      date = moment(date).add(1, 'day').format('YYYY-MM-DD');
-    } while (date <= moment(dateEnd).format('YYYY-MM-DD'))
+      date = dayjs(date).add(1, 'day').format('YYYY-MM-DD');
+    } while (date <= dayjs(dateEnd).format('YYYY-MM-DD'))
   } catch (error: any) {
     sendingError({
       route_name: 'processIoT', error_code: error.status || '500',

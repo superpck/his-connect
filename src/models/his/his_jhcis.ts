@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 
@@ -498,7 +498,7 @@ export class HisJhcisModel {
         return [];
     }
     async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, limit: number = 1000, start = -1) {
-        date = moment(date).locale('th').format('YYYY-MM-DD'); // for safety date format
+        date = dayjs(date).locale('th').format('YYYY-MM-DD'); // for safety date format
         let sql = ` FROM visit
                 LEFT JOIN person ON visit.pid=person.pid
             WHERE visit.visitdate = ? AND LENGTH(person.idcard)==13 AND visit.flagservice='03'`;
