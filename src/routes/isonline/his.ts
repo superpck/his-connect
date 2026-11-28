@@ -24,7 +24,7 @@ import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 // import { HisVpmHModel } from '../../models/his/his_vpm';
 
 import { Jwt } from './../../plugins/jwt';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 var jwt = new Jwt();
 
 import HisConnect from '../his/hismodel';
@@ -314,7 +314,7 @@ const router = (fastify, { }, next) => {
   });
 
   fastify.post('/opd-diagnosis-vwxy', { preHandler: [fastify.authenticate] }, async (req: any, res: any) => {
-    let date: any = req.body.date || moment().format('YYYY-MM-DD');
+    let date: any = req.body.date || dayjs().format('YYYY-MM-DD');
     try {
       const rows = await hisConnect.getDiagnosisOpdVWXY(global.dbHIS, date);
       res.send({ statusCode: StatusCodes.OK, rows });

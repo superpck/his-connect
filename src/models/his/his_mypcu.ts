@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 
@@ -316,7 +315,7 @@ export class HisMyPcuModel {
     getReferResult(db, visitDate, hospCode = hcode) {
         let ret = [];
 
-        visitDate = moment(visitDate).format('YYYY-MM-DD');
+        visitDate = dayjs(visitDate).format('YYYY-MM-DD');
         return [];
     }
 

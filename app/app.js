@@ -13,7 +13,7 @@ const config_verify_1 = require("./middleware/config-verify");
 const fs = require('node:fs');
 const http_status_codes_1 = require("http-status-codes");
 const fastify_1 = __importDefault(require("fastify"));
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("./utils/dayjs"));
 const nodecron_1 = __importDefault(require("./nodecron"));
 const serveStatic = require('serve-static');
 var crypto = require('crypto');
@@ -81,7 +81,7 @@ app.register(require('@fastify/view'), {
 app.register(require('@fastify/jwt'), {
     secret: process.env.SECRET_KEY
 });
-global.apiStartTime = (0, moment_1.default)().format('YYYY-MM-DD HH:mm:ss');
+global.apiStartTime = (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss');
 global.mophService = require('./routes/main/crontab')(global.mophService, {});
 global.firstProcessPid = 0;
 global.mophService = null;
@@ -142,7 +142,7 @@ app.addHook('onRequest', async (req, reply) => {
     }
 });
 app.addHook('preHandler', async (request, reply) => {
-    console.log((0, moment_1.default)().format('HH:mm:ss.SSS'), request.ipAddr, request?.geo?.country || 'unk', request.method, request.url);
+    console.log((0, dayjs_1.default)().format('HH:mm:ss.SSS'), request.ipAddr, request?.geo?.country || 'unk', request.method, request.url);
 });
 app.addHook('onSend', async (request, reply, payload) => {
     const headers = {
@@ -174,7 +174,7 @@ var options = {
         if (err)
             throw err;
         const instanceId = process.env.NODE_APP_INSTANCE || '0';
-        console.info(`${(0, moment_1.default)().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
+        console.info(`${(0, dayjs_1.default)().format('HH:mm:ss')} HIS-Connect API ${global.appDetail.version}-${global.appDetail.subVersion} started on port ${options.port}, PID: ${process.pid} with NodeJS: ${process.version || ''}, Instance: ${instanceId}`);
     });
 })();
 async function isIPInSubnet(ip) {

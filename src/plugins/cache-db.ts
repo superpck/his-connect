@@ -1,8 +1,7 @@
 import knex, { Knex } from 'knex';
 import path = require('path');
 import fs = require('fs');
-import moment = require('moment');
-
+import dayjs from '../utils/dayjs';
 const DATA_DIR = path.join(__dirname, '../../data');
 const DB_PATH = path.join(DATA_DIR, 'moph_alert_cache.db');
 
@@ -141,7 +140,7 @@ export const insertSentVns = async (vns: string[], hospcode: string): Promise<bo
       return true;
     }
     
-    const dateSent = moment().format('YYYY-MM-DD HH:mm:ss');
+    const dateSent = dayjs().format('YYYY-MM-DD HH:mm:ss');
     const records = vns.map(vn => ({
       vn,
       hospcode,
@@ -169,7 +168,7 @@ export const cleanupOldRecords = async (days: number = 2): Promise<number> => {
       return 0;
     }
 
-    const cutoffDate = moment().subtract(days, 'days').format('YYYY-MM-DD HH:mm:ss');
+    const cutoffDate = dayjs().subtract(days, 'days').format('YYYY-MM-DD HH:mm:ss');
     
     const deletedCount = await db('moph_alert_sent')
       .where('date_sent', '<', cutoffDate)

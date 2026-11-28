@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 
@@ -1364,7 +1363,7 @@ export class HisHaosModel {
     }
 
     getReferResult(db: Knex, visitDate: string, hospCode = hcode) {
-        visitDate = moment(visitDate).format('YYYY-MM-DD');
+        visitDate = dayjs(visitDate).format('YYYY-MM-DD');
         return db('referin')
             .leftJoin('patient', 'referin.hn', 'patient.hn')
             .leftJoin('ovst', 'referin.vn', 'ovst.vn')
@@ -1454,7 +1453,7 @@ export class HisHaosModel {
         return [];
     }
     async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, startRow = -1, limit: number = 100) {
-        const formattedDate = moment(date).locale('th').format('YYYY-MM-DD');
+        const formattedDate = dayjs(date).locale('th').format('YYYY-MM-DD');
         const baseQuery = db('TB_OPD_SERVICES as a')
             .leftJoin('TB_PATIENTS as p', 'a.PatientId', 'p.PatientId')
             .leftJoin('TB_OPD_CLINICS as c', 'a.ServiceId', 'c.ServiceId')

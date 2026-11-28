@@ -1,9 +1,9 @@
 import { Knex } from 'knex';
-import moment from 'moment';
+import dayjs from 'dayjs';
 
 export class IsLoginModel {
   checkToken(knex: Knex, token: string) {
-    let today = moment().locale('th').format('YYYY-MM-DD HH:mm:ss');
+    let today = dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss');
     return knex('is_token as token')
       .leftJoin('is_user as user', 'token.uid', 'user.id')
       .select('user.id as uid', 'token.token', 'token.created_at', 'token.expire',

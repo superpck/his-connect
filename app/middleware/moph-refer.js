@@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendingError = exports.checkLoginCode = exports.checkSignInCode = exports.updateAdminRequest = exports.checkAdminRequest = exports.updateHISAlive = exports.sendingToMoph = exports.taskFunction = exports.saveIoTData = exports.getIoTDevice = exports.getHospitalConfig = exports.getReferToken = void 0;
 const axios_1 = __importDefault(require("axios"));
-const moment = require("moment");
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const crypto_1 = require("crypto");
 const zlib_1 = __importDefault(require("zlib"));
 const util_1 = require("util");
@@ -77,15 +77,15 @@ function getErrorMessage(error) {
     return error?.message || String(error);
 }
 function logRequestStart(label, purpose, timeoutMs) {
-    console.info(`${moment().format('HH:mm:ss')} ${label} start${purpose ? ` (${purpose})` : ''}, timeout=${timeoutMs}ms`);
+    console.info(`${(0, dayjs_1.default)().format('HH:mm:ss')} ${label} start${purpose ? ` (${purpose})` : ''}, timeout=${timeoutMs}ms`);
 }
 function logRequestResult(label, purpose, startTime, error) {
     const elapsedMs = getElapsedMs(startTime);
     if (error) {
-        console.error(`${moment().format('HH:mm:ss')} ${label} fail${purpose ? ` (${purpose})` : ''} after ${elapsedMs}ms: ${getErrorMessage(error)}`);
+        console.error(`${(0, dayjs_1.default)().format('HH:mm:ss')} ${label} fail${purpose ? ` (${purpose})` : ''} after ${elapsedMs}ms: ${getErrorMessage(error)}`);
         return;
     }
-    console.info(`${moment().format('HH:mm:ss')} ${label} success${purpose ? ` (${purpose})` : ''} in ${elapsedMs}ms`);
+    console.info(`${(0, dayjs_1.default)().format('HH:mm:ss')} ${label} success${purpose ? ` (${purpose})` : ''} in ${elapsedMs}ms`);
 }
 const getReferToken = async (options = {}) => {
     const ip = (0, utils_1.getIP)().ip.toString();
@@ -94,9 +94,9 @@ const getReferToken = async (options = {}) => {
 };
 exports.getReferToken = getReferToken;
 const getHospitalConfig = async (options = {}) => {
-    const now = moment();
+    const now = (0, dayjs_1.default)();
     if (hospitalConfig) {
-        const configTime = moment(hospitalConfig.fetchTime || null);
+        const configTime = (0, dayjs_1.default)(hospitalConfig.fetchTime || null);
         const diff = now.diff(configTime, 'minutes');
         if (diff < 12) {
             return hospitalConfig;
@@ -144,7 +144,7 @@ const getIoTDevice = async (parameterData = null) => {
     const headers = {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + nReferToken,
-        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.post(url, parameterData, { headers });
@@ -170,7 +170,7 @@ const saveIoTData = async (parameterData = null) => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + nReferToken,
         'content-encoding': 'gzip',
-        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.post(url, parameterData, { headers });
@@ -213,7 +213,7 @@ const sendingToMoph = async (uri, dataArray) => {
     const bodyData = {
         ip: crontabConfig['client_ip'] || '127.0.0.1',
         hospcode: hcode, data: JSON.stringify(dataArray),
-        processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+        processPid: process.pid, dateTime: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
         sourceApiName: 'HIS-connect', apiVersion: crontabConfig.version || packageJson?.version, subVersion: crontabConfig.subVersion || packageJson?.subVersion,
         hisProvider: process.env.HIS_PROVIDER
     };
@@ -224,7 +224,7 @@ const sendingToMoph = async (uri, dataArray) => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + nReferToken,
         'content-encoding': 'gzip',
-        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'source-agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.post(url, compressedBody, { headers });
@@ -238,7 +238,7 @@ const sendingToMoph = async (uri, dataArray) => {
 exports.sendingToMoph = sendingToMoph;
 const updateHISAlive = async (dataArray) => {
     const hashedApiKey = (0, crypto_1.createHash)('sha1')
-        .update((process.env.REQUEST_KEY || '') + (dataArray.hospcode || '') + (dataArray.his || '') + moment().format('YYYY-MM-DD HH:mm:ss'))
+        .update((process.env.REQUEST_KEY || '') + (dataArray.hospcode || '') + (dataArray.his || '') + (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'))
         .digest('hex');
     dataArray.apikey = hashedApiKey;
     const bodyData = createPostData(dataArray);
@@ -268,7 +268,7 @@ const checkAdminRequest = async () => {
         'client-ip': apiIp.ip,
         'provider': process.env.HIS_PROVIDER,
         'Authorization': 'Bearer ' + nReferToken,
-        'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.get(url, { headers });
@@ -309,7 +309,7 @@ const checkSignInCode = async (code) => {
     const headers = {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + nReferToken,
-        'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'Source-Agent': 'HISConnect-' + (crontabConfig.version || 'x') + '-' + (crontabConfig.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.get(url, { headers });
@@ -361,7 +361,7 @@ const sendingError = async (dataArray) => {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + nReferToken,
         'content-encoding': 'gzip',
-        'Source-Agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+        'Source-Agent': 'HISConnect-' + (crontabConfig.version || packageJson?.version || 'x') + '-' + (crontabConfig.subVersion || packageJson?.subVersion || 'x') + '-' + (process.env.HOSPCODE || 'hosp') + '-' + (0, dayjs_1.default)().format('x') + '-' + Math.random().toString(36).substring(2, 10),
     };
     try {
         const { status, data } = await axios_1.default.post(url, compressedBody, {
@@ -382,7 +382,7 @@ function createPostData(dataArray) {
     return {
         ip: crontabConfig['client_ip'] || ip?.ip || '127.0.0.1',
         hospcode: hcode, data: JSON.stringify(dataArray),
-        processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+        processPid: process.pid, dateTime: (0, dayjs_1.default)().format('YYYY-MM-DD HH:mm:ss'),
         sourceApiName: 'HIS-connect', apiVersion: crontabConfig.version, subVersion: crontabConfig.subVersion,
         hisProvider: process.env.HIS_PROVIDER
     };
@@ -397,7 +397,7 @@ function createHeaders(token = null) {
             (crontabConfig.version || 'x') + '-' +
             (crontabConfig.subVersion || 'x') + '-' +
             (process.env.HOSPCODE || 'hosp') + '-' +
-            moment().format('x') + '-' +
+            (0, dayjs_1.default)().format('x') + '-' +
             Math.random().toString(36).substring(2, 10)
     };
     if (token) {

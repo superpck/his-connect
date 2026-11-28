@@ -1,5 +1,5 @@
 var fastify = require('fastify');
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 var fs = require('fs');
 var http = require('http');
 var querystring = require('querystring');
@@ -15,9 +15,9 @@ let crontabConfig: any;
 let apiVersion: string = '-';
 
 async function sendMoph(req, reply, db) {
-  const dateNow = moment().locale('th').format('YYYY-MM-DD');
+  const dateNow = dayjs().locale('th').format('YYYY-MM-DD');
 
-  sentContent = moment().locale('th').format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
+  sentContent = dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
 
   reqToken = await getToken();
   if (reqToken && reqToken.statusCode === 200 && reqToken.token) {
@@ -30,17 +30,17 @@ async function sendMoph(req, reply, db) {
     return false;
   }
 
-  const hourNow = +moment().locale('th').get('hours');
-  const minuteNow = +moment().locale('th').get('minutes');
+  const hourNow = +dayjs().locale('th').get('hours');
+  const minuteNow = +dayjs().locale('th').get('minutes');
   if ((hourNow == 1 || hourNow == 8 || hourNow == 12 || hourNow == 18 || hourNow == 22)
     && minuteNow - 1 < +process.env.NREFER_AUTO_SEND_EVERY_MINUTE) {
-    const date = moment().locale('th').subtract(1, 'days').format('YYYY-MM-DD');
+    const date = dayjs().locale('th').subtract(1, 'days').format('YYYY-MM-DD');
     await getService(db, date);
   } else if (hourNow == 3 && minuteNow - 1 < +process.env.NREFER_AUTO_SEND_EVERY_MINUTE) {
     // เวลา 03:00 get ย้อนหลัง 1 สัปดาห์
-    let oldDate = moment(dateNow).subtract(7, 'days').format('YYYY-MM-DD');
+    let oldDate = dayjs(dateNow).subtract(7, 'days').format('YYYY-MM-DD');
     while (oldDate < dateNow) {
-      oldDate = moment(oldDate).add(1, 'days').format('YYYY-MM-DD');
+      oldDate = dayjs(oldDate).add(1, 'days').format('YYYY-MM-DD');
       // await getService(db, oldDate);
     }
   }
@@ -61,7 +61,7 @@ async function getService(db, date) {
 
   const rows = await hisModel.getService(db, 'date_serv', date);
   sentContent += '  - service = ' + rows.length + '\r';
-  const d_update = moment().locale('th').format('YYYY-MM-DD HH:mm:ss');
+  const d_update = dayjs().locale('th').format('YYYY-MM-DD HH:mm:ss');
   if (rows && rows.length) {
     sentResult.service.success = rows.length;
     for (const row of rows) {
@@ -73,7 +73,7 @@ async function getService(db, date) {
     }
     // const saveResult: any = await sendToApi('save-service', rows);
   }
-  console.log(moment().format('HH:mm:ss'), ' Data Center sent result ', sentResult);
+  console.log(dayjs().format('HH:mm:ss'), ' Data Center sent result ', sentResult);
   return sentResult;
 }
 
@@ -162,7 +162,7 @@ async function sendToApi(path, dataArray) {
 
   const dataSending = querystring.stringify({
     hospcode: hcode, data: JSON.stringify(dataArray),
-    processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+    processPid: process.pid, dateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     sourceApiName: 'HIS-connect version ' + apiVersion
   });
 
@@ -177,7 +177,7 @@ async function sendToApi(path, dataArray) {
     },
     body: {
       hospcode: hcode, data: dataArray,
-      processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+      processPid: process.pid, dateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       sourceApiName: 'HIS connect version',
       sourceApiVersion: apiVersion
     }

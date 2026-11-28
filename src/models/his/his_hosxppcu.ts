@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 
@@ -1311,7 +1310,7 @@ export class HisHosxpPcuModel {
     }
 
     getReferResult(db: Knex, visitDate: string, hospCode = hcode) {
-        visitDate = moment(visitDate).format('YYYY-MM-DD');
+        visitDate = dayjs(visitDate).format('YYYY-MM-DD');
         return db('referin')
             .leftJoin('patient', 'referin.hn', 'patient.hn')
             .leftJoin('ovst', 'referin.vn', 'ovst.vn')

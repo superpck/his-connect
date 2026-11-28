@@ -11,8 +11,8 @@ const dayjs_1 = __importDefault(require("dayjs"));
 const configFile = path.join(__dirname, '../../config');
 async function checkConfig() {
     await checkConfigFile();
-    await testConnectHIS();
     await checkConfigKey();
+    await testConnectHIS();
 }
 const testConnectHIS = async () => {
     const dbClient = process.env.HIS_DB_CLIENT;

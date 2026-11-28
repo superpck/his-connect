@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HisMkhospitalModel = void 0;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 class HisMkhospitalModel {
@@ -258,9 +258,9 @@ WHERE  date(r1.date)="${date}"`;
         return [];
     }
     concurrentIPDByWard(db, date) {
-        const dateAdmitLimit = (0, moment_1.default)(date).subtract(1, 'year').format('YYYY-MM-DD');
-        const dateStart = (0, moment_1.default)(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-        const dateEnd = (0, moment_1.default)(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+        const dateAdmitLimit = (0, dayjs_1.default)(date).subtract(1, 'year').format('YYYY-MM-DD');
+        const dateStart = (0, dayjs_1.default)(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+        const dateEnd = (0, dayjs_1.default)(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
         let sql = 'select ward as wardcode, count(an) as cases, ' +
             'SUM(CASE WHEN ip.dateTimeAdmit BETWEEN ? AND ? THEN 1 ELSE 0 END) AS new_cases, ' +
             'SUM(CASE WHEN ip.dateTimeDisc BETWEEN ? AND ? THEN 1 ELSE 0 END) AS discharge, ' +

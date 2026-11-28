@@ -1,6 +1,6 @@
 var fastify = require('fastify');
 import axios from 'axios';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 import { IswinModel } from '../../models/isonline/iswin';
 var iswin = new IswinModel();
 
@@ -13,19 +13,19 @@ async function sendMoph(req, reply, db) {
     let result: any = await getIsToken();
   
     if (!result || result.statusCode != 200) {
-      console.log(moment().format('HH:mm:ss'), `IS autosend 'fail'. ${result.message}`);
+      console.log(dayjs().format('HH:mm:ss'), `IS autosend 'fail'. ${result.message}`);
     } else {
       token = result.token;
     }
   
     let dateStart: any;
-    if (moment().get('hour') == 4) {
-      dateStart = moment().subtract(29, 'hours').format('YYYY-MM-DD HH:mm:ss');
+    if (dayjs().get('hour') == 4) {
+      dateStart = dayjs().subtract(29, 'hours').format('YYYY-MM-DD HH:mm:ss');
     } else {
-      dateStart = moment().subtract(6, 'hours').format('YYYY-MM-DD HH:mm:ss');
+      dateStart = dayjs().subtract(6, 'hours').format('YYYY-MM-DD HH:mm:ss');
     }
   
-    const dateEnd = moment().format('YYYY-MM-DD HH:mm:ss');
+    const dateEnd = dayjs().format('YYYY-MM-DD HH:mm:ss');
     const isData: any = await iswin.getByDate(db, 'lastupdate', dateStart, dateEnd, process.env.HOSPCODE);
     if (isData && isData.length) {
       for (let row of isData) {
@@ -50,7 +50,7 @@ async function sendMoph(req, reply, db) {
 }
 
 async function sendData(req: any, row: any, tokenKey: string) {
-  // console.log(moment().format('HH:mm:ss'), 'IS Online send data PID:', process.pid);
+  // console.log(dayjs().format('HH:mm:ss'), 'IS Online send data PID:', process.pid);
   const bodyContent = {
     ip, data: row,
     token: tokenKey,
@@ -75,7 +75,7 @@ async function sendData(req: any, row: any, tokenKey: string) {
 }
 
 async function getIsToken() {
-  // console.log(moment().format('HH:mm:ss'), 'IS Online get token PID:', process.pid);
+  // console.log(dayjs().format('HH:mm:ss'), 'IS Online get token PID:', process.pid);
   const url = process.env.IS_URL + '/isonline/token';
   const bodyData: any = {
     ip, username: process.env.IS_MOPH_USER,

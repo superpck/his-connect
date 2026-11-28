@@ -39,7 +39,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.diskUsage = exports.memoryUsage = exports.cpuUsage = exports.secondToTime = exports.serverInformation = void 0;
 const si = __importStar(require("systeminformation"));
 const os = __importStar(require("os"));
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const serverInformation = () => {
     let ip = [];
     const networkInterfaces = os.networkInterfaces();
@@ -87,7 +87,7 @@ const secondToTime = (seconds) => {
     const minutes = Math.floor(second / 60);
     second %= 60;
     return {
-        dateUtc: (0, moment_1.default)().subtract(seconds, 'seconds').utc().format('YYYY-MM-DDTHH:mm:ssZ'),
+        dateUtc: (0, dayjs_1.default)().subtract(seconds, 'seconds').utc().format('YYYY-MM-DDTHH:mm:ssZ'),
         days, hours, minutes, seconds: second
     };
 };

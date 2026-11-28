@@ -5,13 +5,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IsReportModel = void 0;
 exports.buildReportQuery = buildReportQuery;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../../utils/dayjs"));
 const CODE_PATTERN = /^[A-Za-z0-9_-]{1,20}$/;
 function buildReportQuery(reportSql, wrapperSql, columnsGroup, conditions) {
     if (!CODE_PATTERN.test(conditions.hospCode)) {
         throw new Error('Invalid hospital code');
     }
-    if (!(0, moment_1.default)(conditions.date1, 'YYYY-MM-DD', true).isValid() || !(0, moment_1.default)(conditions.date2, 'YYYY-MM-DD', true).isValid()) {
+    if (!(0, dayjs_1.default)(conditions.date1, 'YYYY-MM-DD', true).isValid() || !(0, dayjs_1.default)(conditions.date2, 'YYYY-MM-DD', true).isValid()) {
         throw new Error('Invalid report date');
     }
     if (conditions.region && !CODE_PATTERN.test(conditions.region)) {

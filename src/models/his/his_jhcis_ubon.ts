@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 const dbName = process.env.HIS_DB_NAME;

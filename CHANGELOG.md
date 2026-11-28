@@ -5,6 +5,7 @@
   - ลบโค้ด mqtt ออก (เตรียมเปลี่ยนไปใช้ Socket.IO แทน)
   - ลบ dependency fastify-ws ที่ไม่ได้ใช้งาน
   - Update package
+  - ยกเลิกการใช้ Model ISOnline ไปใช้ HIS แทน
 
 # 3.11.3
 ## Feature
@@ -12,6 +13,7 @@
   - ปรับการ Connect Oracle
   - ปิดการใช้งาน mqtt
   - Update package
+  - ตรวจสอบการ Connect DB และ API Key exist ก่อนการทำงาน
 
 # 3.11.2
 ## Feature

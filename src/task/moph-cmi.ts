@@ -1,4 +1,4 @@
-import moment from 'moment';
+import dayjs from '../utils/dayjs';
 import hisModel from './../routes/his/hismodel';
 import { Knex } from 'knex';
 import { dateLen, toLowerColumnName } from '../utils/utils';
@@ -276,26 +276,26 @@ let hospitalConfig: any;
 const processCMI = (async (dateStart: any = null, dateEnd: any = null) => {
   hospitalConfig = await getHospitalConfig();
   if (!hospitalConfig || !hospitalConfig?.configure?.moph_cmi) {
-    console.info(moment().format('HH:mm:ss'), '❌ CMI Config not found.');
+    console.info(dayjs().format('HH:mm:ss'), '❌ CMI Config not found.');
     // return null;
   }
   const cmiConfig = hospitalConfig?.configure?.moph_cmi?.enable ?? false;
   if (!cmiConfig) {
-    console.info(moment().format('HH:mm:ss'), '⚠️ CMI sending not enabled.');
+    console.info(dayjs().format('HH:mm:ss'), '⚠️ CMI sending not enabled.');
     // return null;
   }
 
-  dateStart = dateStart ? moment(dateStart).format('YYYY-MM-DD') : moment().subtract(25, 'days').format('YYYY-MM-DD');
-  dateEnd = dateEnd ? moment(dateEnd).format('YYYY-MM-DD') : moment().subtract(20, 'days').format('YYYY-MM-DD');
+  dateStart = dateStart ? dayjs(dateStart).format('YYYY-MM-DD') : dayjs().subtract(25, 'days').format('YYYY-MM-DD');
+  dateEnd = dateEnd ? dayjs(dateEnd).format('YYYY-MM-DD') : dayjs().subtract(20, 'days').format('YYYY-MM-DD');
 
-  console.log(moment().format('HH:mm:ss'), `Processing CMI for date range: ${dateStart} to ${dateEnd}`);
+  console.log(dayjs().format('HH:mm:ss'), `Processing CMI for date range: ${dateStart} to ${dateEnd}`);
   return await getIPD(dateStart, dateEnd);
 });
 
 const getIPD = (async (dateStart: string, dateEnd: string) => {
   try {
-    dateStart = moment(dateStart).format('YYYY-MM-DD');
-    dateEnd = moment(dateEnd).format('YYYY-MM-DD');
+    dateStart = dayjs(dateStart).format('YYYY-MM-DD');
+    dateEnd = dayjs(dateEnd).format('YYYY-MM-DD');
 
     let rows: any[] = [];
     let date: any = dateStart;
@@ -304,7 +304,7 @@ const getIPD = (async (dateStart: string, dateEnd: string) => {
       if (result && result.length > 0) {
         rows = [...rows, ...result];
       }
-      date = moment(date).add(1, 'days').format('YYYY-MM-DD');
+      date = dayjs(date).add(1, 'days').format('YYYY-MM-DD');
     } while (date <= dateEnd);
 
     const onlyAdjRw = hospitalConfig?.configure?.moph_cmi?.rw_more_0 || false;
@@ -314,7 +314,7 @@ const getIPD = (async (dateStart: string, dateEnd: string) => {
 
     if (rows.length > 0) {
       console.log(rows.slice(0, 2)); // log first 5 rows for inspection
-      console.log(moment().format('HH:mm:ss'), `DRG/CMI: Discharge founded ${rows.length} IPD discharges on ${dateStart} to ${dateEnd}`);
+      console.log(dayjs().format('HH:mm:ss'), `DRG/CMI: Discharge founded ${rows.length} IPD discharges on ${dateStart} to ${dateEnd}`);
       let drgRows = [];
       for (let row of rows) {
         const insure = row?.instype || row?.insure || row?.pttype || null;
@@ -328,8 +328,8 @@ const getIPD = (async (dateStart: string, dateEnd: string) => {
           seq: row?.vn || row.seq || null,
           sex: row?.sex, dob: row.dob || null,
           age: row?.age?.year || 0, ageday: row?.age?.year == 0 ? row?.age?.days : 0,
-          dateadm: moment(row?.datetime_admit).format('YYYY-MM-DD HH:mm:ss'),
-          datedsc: moment(row?.datetime_discharge).format('YYYY-MM-DD HH:mm:ss'),
+          dateadm: dayjs(row?.datetime_admit).format('YYYY-MM-DD HH:mm:ss'),
+          datedsc: dayjs(row?.datetime_discharge).format('YYYY-MM-DD HH:mm:ss'),
           warddsc: row?.warddsc || row?.warddisch || row?.wardadmit || null,
           dischs: row?.dischstatus || row?.dischs || null,
           discht: row?.dischtype || row?.discht || null,
@@ -377,41 +377,41 @@ const getIPD = (async (dateStart: string, dateEnd: string) => {
           if (proc && i++ < 20) {
             data.proc.push({
               procedurecode: proc,
-              datein: op.timestart ? moment(op.timestart).format('YYYY-MM-DD HH:mm:ss') : null,
-              dateout: op.timefinish ? moment(op.timefinish).format('YYYY-MM-DD HH:mm:ss') : null,
+              datein: op.timestart ? dayjs(op.timestart).format('YYYY-MM-DD HH:mm:ss') : null,
+              dateout: op.timefinish ? dayjs(op.timefinish).format('YYYY-MM-DD HH:mm:ss') : null,
               dr: op.provider || op.doctor || null
             });
             // data[`proc${i}`] = proc;
             // data[`drop${i}`] = op.provider || op.doctor || null;
-            // data[`datein${i}`] = op.timestart ? moment(op.timestart).format('YYYY-MM-DD') : null;
-            // data[`timein${i}`] = op.timestart ? moment(op.timestart).format('HHmm') : null;
-            // data[`dateout${i}`] = op.timefinish ? moment(op.timefinish).format('YYYY-MM-DD') : null;
-            // data[`timeout${i}`] = op.timefinish ? moment(op.timefinish).format('HHmm') : null;
+            // data[`datein${i}`] = op.timestart ? dayjs(op.timestart).format('YYYY-MM-DD') : null;
+            // data[`timein${i}`] = op.timestart ? dayjs(op.timestart).format('HHmm') : null;
+            // data[`dateout${i}`] = op.timefinish ? dayjs(op.timefinish).format('YYYY-MM-DD') : null;
+            // data[`timeout${i}`] = op.timefinish ? dayjs(op.timefinish).format('HHmm') : null;
           }
         }
         drgRows.push(data);
       }
       return await sendingToMoph(drgRows);
     } else {
-      console.error(moment().format('HH:mm:ss'), `DRG/CMI: No data found for IPD discharge on ${date}`);
+      console.error(dayjs().format('HH:mm:ss'), `DRG/CMI: No data found for IPD discharge on ${date}`);
       return false;
     }
   } catch (error) {
-    console.error(moment().format('HH:mm:ss'), 'DRG/CMI: Error in getIPD:', error.message || error);
+    console.error(dayjs().format('HH:mm:ss'), 'DRG/CMI: Error in getIPD:', error.message || error);
     return error;
   }
 });
 
 async function getIPDDischarge(date: any) {
   try {
-    date = moment(date).format('YYYY-MM-DD');
+    date = dayjs(date).format('YYYY-MM-DD');
     let rows = await hisModel.getAdmission(db, 'datedisc', date, '', false);
     if (!rows || rows.length === 0) {
       return [];
     }
     rows = await toLowerColumnName(rows);
     for (let row of rows) {
-      row.dob = row?.dob ? moment(row.dob).format('YYYY-MM-DD') : null;
+      row.dob = row?.dob ? dayjs(row.dob).format('YYYY-MM-DD') : null;
       if (row.dob && row?.datetime_admit) {
         row.age = await dateLen(row.dob, row.datetime_admit);
       } else {
@@ -452,14 +452,14 @@ async function getIPDDischarge(date: any) {
 
     return rows;
   } catch (error) {
-    console.error(moment().format('HH:mm:ss'), error.message || error);
+    console.error(dayjs().format('HH:mm:ss'), error.message || error);
     throw error;
   }
 }
 
 async function sendingToMoph(rows: DRGColumn[]) {
   if (!rows || rows.length === 0) {
-    console.log(moment().format('HH:mm:ss'), 'DRG/CMI: No rows to send to MOPH.');
+    console.log(dayjs().format('HH:mm:ss'), 'DRG/CMI: No rows to send to MOPH.');
     return [];
   }
   console.log(rows.length, rows.slice(0, 2)); // log first 5 rows for inspection
@@ -467,7 +467,7 @@ async function sendingToMoph(rows: DRGColumn[]) {
     // get CMI token
     token = await getNReferToken();
     if (!token) {
-      console.error(moment().format('HH:mm:ss'), 'DRG/CMI: Cannot get MOPH API token.');
+      console.error(dayjs().format('HH:mm:ss'), 'DRG/CMI: Cannot get MOPH API token.');
       return null;
     }
 
@@ -478,7 +478,7 @@ async function sendingToMoph(rows: DRGColumn[]) {
     }
     return results;
   } catch (error) {
-    console.error(moment().format('HH:mm:ss'), 'DRG/CMI: Error in sendingToMoph:', error.message || error);
+    console.error(dayjs().format('HH:mm:ss'), 'DRG/CMI: Error in sendingToMoph:', error.message || error);
     throw error;
   }
 }
@@ -486,20 +486,20 @@ async function sendingToMoph(rows: DRGColumn[]) {
 
 async function sendRow(row: any) {
   try {
-    // console.log(moment().format('HH:mm:ss'), `DRG/CMI: Sending 1 record to MOPH CMI API...`);
+    // console.log(dayjs().format('HH:mm:ss'), `DRG/CMI: Sending 1 record to MOPH CMI API...`);
     // // send data to MOPH CMI API
     // const result = await mophApi.sendCMIData(token, [row]);
     // if (result && result.status === 'success') {
-    //   console.log(moment().format('HH:mm:ss'), `DRG/CMI: Successfully sent 1 record to MOPH CMI API.`);
+    //   console.log(dayjs().format('HH:mm:ss'), `DRG/CMI: Successfully sent 1 record to MOPH CMI API.`);
     //   return true;
     // } else {
-    //   console.error(moment().format('HH:mm:ss'), 'DRG/CMI: Failed to send data to MOPH CMI API.', result);
+    //   console.error(dayjs().format('HH:mm:ss'), 'DRG/CMI: Failed to send data to MOPH CMI API.', result);
     //   return false;
     // }
     console.log(row);
     return true;
   } catch (error) {
-    console.error(moment().format('HH:mm:ss'), 'DRG/CMI: Error in sendRow:', error.message || error);
+    console.error(dayjs().format('HH:mm:ss'), 'DRG/CMI: Error in sendRow:', error.message || error);
     throw error;
   }
 }

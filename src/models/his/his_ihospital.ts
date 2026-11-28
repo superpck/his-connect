@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
+import dayjs from '../../utils/dayjs';
 const maxLimit = 1000;
 const hcode = process.env.HOSPCODE;
 let hisHospcode = process.env.HOSPCODE;
@@ -646,14 +646,14 @@ export class HisIHospitalModel {
     // 2) normalize date เฉพาะฟิลด์วันที่
     if (columnName === "fu_date" || columnName === "visit_date") {
       if (Array.isArray(searchValue)) {
-        searchValue = searchValue.map((d) => moment(d).format("YYYY-MM-DD"));
+        searchValue = searchValue.map((d) => dayjs(d).format("YYYY-MM-DD"));
       } else {
-        searchValue = moment(searchValue).format("YYYY-MM-DD");
+        searchValue = dayjs(searchValue).format("YYYY-MM-DD");
       }
     }
 
     // 3) build query
-    lastupdateLimit = lastupdateLimit || moment().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
+    lastupdateLimit = lastupdateLimit || dayjs().subtract(120, 'minutes').format('YYYY-MM-DD HH:mm:ss');
     let query = db({ o: "view_opd_fu" })
 
     // 4) apply filter (DATE เป็น DATE อยู่แล้ว → whereIn/where ใช้ได้ทั้ง mysql/pg)
@@ -710,7 +710,7 @@ export class HisIHospitalModel {
           + detail.text;
       }
       row.apvisit_area = (row.fu_dep_building ? row.fu_dep_building : '') + (row.fu_dep_floor ? ' ชั้น ' + row.fu_dep_floor : '');
-      row.visit_date = moment(row.visit_date).format('YYYY-MM-DD HH:mm:ss');
+      row.visit_date = dayjs(row.visit_date).format('YYYY-MM-DD HH:mm:ss');
       delete row.fu_dep_building;
       delete row.fu_dep_floor;
       delete row.detail_js;
@@ -779,7 +779,7 @@ export class HisIHospitalModel {
   }
 
   getReferResult(db: Knex, visitDate, hospCode = hisHospcode) {
-    visitDate = moment(visitDate).format('YYYY-MM-DD');
+    visitDate = dayjs(visitDate).format('YYYY-MM-DD');
 
     return db('view_opd_visit as visit')
       .leftJoin('refer_in', 'visit.vn', 'refer_in.vn')
@@ -866,9 +866,9 @@ export class HisIHospitalModel {
   }
 
   concurrentIPDByWard(db: Knex, date: any) {
-    const dateAdmitLimit = moment(date).subtract(1, 'year').format('YYYY-MM-DD');
-    const dateStart = moment(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-    const dateEnd = moment(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateAdmitLimit = dayjs(date).subtract(1, 'year').format('YYYY-MM-DD');
+    const dateStart = dayjs(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateEnd = dayjs(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
 
     let sql = db('view_ipd_ipd4 as ip')
       .select('ip.ward as wardcode', 'ward_name as wardname',
@@ -897,8 +897,8 @@ export class HisIHospitalModel {
   }
 
   concurrentIPDByClinic(db: Knex, date: any) {
-    const dateAdmitLimit = moment(date).subtract(1, 'year').format('YYYY-MM-DD');
-    date = moment(date).format('YYYY-MM-DD');
+    const dateAdmitLimit = dayjs(date).subtract(1, 'year').format('YYYY-MM-DD');
+    date = dayjs(date).format('YYYY-MM-DD');
     let sql = db('view_ipd_ipd as ip')
       .select('clinic_hdc_name as clinicname',
         db.raw('CASE WHEN clinic_hdc_code IS NULL OR clinic_hdc_code=\'\' OR clinic_hdc_code=\'99\' THEN SUBSTRING(ward_std,2,2) ELSE clinic_hdc_code END AS cliniccode'),
@@ -924,7 +924,7 @@ export class HisIHospitalModel {
   }
 
   sumOpdVisitByClinic(db: Knex, date: any) {
-    date = moment(date).format('YYYY-MM-DD'); // for safety date format
+    date = dayjs(date).format('YYYY-MM-DD'); // for safety date format
     let sql = db('view_opd_visit as visit')
       .select('visit.date',
         db.raw("CASE WHEN clinic_std IS NULL OR clinic_std = '' THEN '99' ELSE SUBSTRING(visit.clinic_std, 2, 2) END as cliniccode"),
@@ -936,7 +936,7 @@ export class HisIHospitalModel {
   }
 
   async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, startRow = -1, limit: number = 100) {
-    date = moment(date).locale('th').format('YYYY-MM-DD'); // for safety date format
+    date = dayjs(date).locale('th').format('YYYY-MM-DD'); // for safety date format
 
     // Detect database client for cross-database compatibility
     const isMSSQL = dbClient === 'mssql';

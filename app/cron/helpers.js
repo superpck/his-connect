@@ -6,9 +6,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getTimestamp = getTimestamp;
 exports.getErrorMessage = getErrorMessage;
 exports.withTimeout = withTimeout;
-const moment_1 = __importDefault(require("moment"));
+const dayjs_1 = __importDefault(require("../utils/dayjs"));
 function getTimestamp() {
-    return (0, moment_1.default)().format('HH:mm:ss');
+    return (0, dayjs_1.default)().format('HH:mm:ss');
 }
 function getErrorMessage(error) {
     return error?.message || String(error);

@@ -1,6 +1,5 @@
 import { Knex } from 'knex';
-import moment from 'moment';
-
+import dayjs from '../../utils/dayjs';
 const maxLimit = 250;
 const hcode = process.env.HOSPCODE;
 let hisHospcode = process.env.HOSPCODE;
@@ -212,9 +211,9 @@ export class HisHiModel {
   }
 
   concurrentIPDByWard(db: Knex, date: any) { // date: datetime
-    const dateAdmitLimit = moment(date).subtract(1, 'year').format('YYYY-MM-DD');
-    const dateStart = moment(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-    const dateEnd = moment(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateAdmitLimit = dayjs(date).subtract(1, 'year').format('YYYY-MM-DD');
+    const dateStart = dayjs(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateEnd = dayjs(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
     return db('ipt')
       .innerJoin('idpm', 'ipt.ward', 'idpm.idpm')
       .innerJoin('iptadm', 'ipt.an', 'iptadm.an')
@@ -256,9 +255,9 @@ export class HisHiModel {
   }
 
   concurrentIPDByClinic(db: Knex, date: any) { // date: datetime
-    const dateAdmitLimit = moment(date).subtract(1, 'year').format('YYYY-MM-DD');
-    const dateStart = moment(date).locale('TH').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
-    const dateEnd = moment(date).locale('TH').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateAdmitLimit = dayjs(date).subtract(1, 'year').format('YYYY-MM-DD');
+    const dateStart = dayjs(date).locale('th').startOf('hour').format('YYYY-MM-DD HH:mm:ss');
+    const dateEnd = dayjs(date).locale('th').endOf('hour').format('YYYY-MM-DD HH:mm:ss');
     return db('ipt')
       .innerJoin('idpm', 'ipt.ward', 'idpm.idpm')
       .innerJoin('iptadm', 'ipt.an', 'iptadm.an')
@@ -301,7 +300,7 @@ export class HisHiModel {
   }
 
   sumOpdVisitByClinic(db: Knex, date: any) {
-    date = moment(date).locale('TH').format('YYYY-MM-DD'); // set date only
+    date = dayjs(date).locale('th').format('YYYY-MM-DD'); // set date only
     return db('ovst as visit')
       .innerJoin('cln', 'visit.cln', 'cln.cln')
       .innerJoin('spclty as spec', 'cln.specialty', 'spec.spclty')
@@ -320,7 +319,7 @@ export class HisHiModel {
   }
 
   async getVisitForMophAlert(db: Knex, date: any, isRowCount: boolean = false, start = -1, limit: number = 1000) { // fix sequence of parameter
-    date = moment(date).locale('TH').format('YYYY-MM-DD');
+    date = dayjs(date).locale('th').format('YYYY-MM-DD');
 
     // ข้อมูลผู้ป่วยนอก
     let opdQuery = db('ovst as visit') // ข้อมูลผู้ป่วยนอก

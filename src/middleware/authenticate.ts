@@ -1,5 +1,5 @@
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
-import moment from 'moment';
+import dayjs from '../utils/dayjs';
 import axios from 'axios';
 import { version, subVersion } from '../../package.json';
 import { getIP } from '../utils/utils';
@@ -19,7 +19,7 @@ export async function authenticateRequest(request: any, reply: any) {
   try {
     request.user = await request.jwtVerify();
   } catch (err) {
-    console.error(moment().format('HH:mm:ss.SSS'), request.ipAddr, 'Error client try to access API ' + StatusCodes.UNAUTHORIZED, `message: '${err.message}'`);
+    console.error(dayjs().format('HH:mm:ss.SSS'), request.ipAddr, 'Error client try to access API ' + StatusCodes.UNAUTHORIZED, `message: '${err.message}'`);
     return reply.code(StatusCodes.UNAUTHORIZED).send({
       statusCode: StatusCodes.UNAUTHORIZED,
       message: getReasonPhrase(StatusCodes.UNAUTHORIZED)
@@ -35,7 +35,7 @@ export const getNReferToken = async (ip: string = null) => {
       const payload = JSON.parse(Buffer.from(tokenArray[1], 'base64').toString());
 
       // ตรวจสอบว่า token จะหมดอายุก่อน 4 นาทีหรือไม่
-      if (payload?.exp && moment(payload?.exp).format('X') > moment().add(4, 'minutes').format('X')) {
+      if (payload?.exp && dayjs(payload?.exp).format('X') > dayjs().add(4, 'minutes').format('X')) {
         // console.log('✅ Token is still valid, returning existing nReferToken');
         return nReferToken;
       }
@@ -50,13 +50,13 @@ export const getNReferToken = async (ip: string = null) => {
   const bodyData = {
     ip,
     apiKey, secretKey, hospcode,
-    processPid: process.pid, dateTime: moment().format('YYYY-MM-DD HH:mm:ss'),
+    processPid: process.pid, dateTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     sourceApiName: 'HIS-connect', apiVersion: version, subVersion: subVersion,
     hisProvider: process.env.HIS_PROVIDER
   };
   const headers = {
     'Content-Type': 'application/json',
-    'Source-Agent': 'HISConnect-' + version + '-' + subVersion + '-' + (hospcode || 'hosp') + '-' + moment().format('x') + '-' + Math.random().toString(36).substring(2, 10),
+    'Source-Agent': 'HISConnect-' + version + '-' + subVersion + '-' + (hospcode || 'hosp') + '-' + dayjs().format('x') + '-' + Math.random().toString(36).substring(2, 10),
   };
 
   try {
