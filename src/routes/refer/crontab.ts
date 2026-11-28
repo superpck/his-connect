@@ -5,7 +5,6 @@ require('dotenv').config({
   debug: false
 });
 
-
 var fastify = require('fastify');
 import moment from 'moment';
 import axios from 'axios';
@@ -16,6 +15,7 @@ import { getNReferToken } from '../../middleware/authenticate';
 import { getIP } from '../../utils/utils';
 var fs = require('fs');
 
+const ip: any = getIP() || '127.0.0.1';
 const hcode = process.env.HOSPCODE;
 const resultText = 'sent_result.txt';
 const backwardMonth = process.env.NREFER_DATA_BACKWARD_MONTH;
@@ -30,33 +30,24 @@ let crontabConfig: any = {
 };
 let db: Knex;
 
-const processSend = async (request: any, reply: any, dbConn: Knex, config = {}) => {
+const processSend = async (dbConn: Knex, config = {}) => {
   db = dbConn;
   crontabConfig = { ...crontabConfig, ...config };
-  crontabConfig['client_ip'] = '127.0.0.1';
+  crontabConfig['client_ip'] = ip;
 
-  if (request) {
-    if (request.headers) {
-      crontabConfig['client_ip'] = request.headers['x-forwarded-for'] || request.headers['x-real-ip'] || request.ip || request.raw['ip'] || crontabConfig['client_ip'];
-    } else {
-      crontabConfig['client_ip'] = request.ip || crontabConfig['client_ip'];
-    }
-  }
   console.log(moment().format('HH:mm:ss'), `Start 'nRefer' task on PID ${process.pid}`);
   let result: any;
   if (crontabConfig?.service == 'ipdChecking') {
-    result = await ipdChecking(request, reply);
+    result = await ipdChecking();
   } else {
-    result = await sendMoph(request, reply, db);  // ข้อมูลปัจจุบัน
+    result = await sendMoph(db);  // ข้อมูลปัจจุบัน
   }
   console.log('-'.repeat(70));
   return result;
 }
 
-async function sendMoph(req: any, reply: any, db: Knex) {
+async function sendMoph(db: Knex) {
   const dateNow = moment().format('YYYY-MM-DD');
-  const reqHeaders: any = req.headers || {};
-  const ip: any = reqHeaders['x-forwarded-for'] || req.ipAddr || reqHeaders.ip || '127.0.0.1';
 
   sentContent = `${global.appDetail.name} v.${global.appDetail.version}-${global.appDetail.subVersion} ` +
     moment().format('YYYY-MM-DD HH:mm:ss') + ' data:' + dateNow + "\r\n";
@@ -784,9 +775,8 @@ async function getLabResult(db, row, sentResult) {
 
 // IPD ---------------------------------------------------------------
 // ตรวจสอบย้อนหลัง
-async function ipdChecking(req: any, res: any) {
+async function ipdChecking() {
   try {
-    const ip: any = req.headers['x-forwarded-for'] || req.ipAddr || req.ip || '127.0.0.1';
     nReferToken = await getNReferToken(ip);
     if (!nReferToken) {
       return false;
@@ -1132,7 +1122,7 @@ async function getProvider(db: Knex, drList: any, sentResult: any) {
 async function referSending(path: string | null, dataArray: any) {
   const ipAddr = getIP();
   if (!nReferToken) {
-    nReferToken = await getNReferToken(ipAddr.toString());
+    nReferToken = await getNReferToken(ipAddr?.ip);
   }
   const fixedUrl = process.env.NREFER_API_URL || 'https://nrefer.moph.go.th/api/his';
   const bodyData = {

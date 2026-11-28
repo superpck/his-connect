@@ -14,15 +14,12 @@ const getHospcode = async () => {
         if (typeof global.dbHIS === 'function') {
             let row = await global.dbHIS('opdconfig').select('hospitalcode').first();
             hisHospcode = row ? row.hospitalcode : process.env.HOSPCODE;
-            console.log('hisHospcode v.4', hisHospcode);
         }
         else {
-            console.log('Default HOSPCODE:', hisHospcode);
         }
     }
     catch (error) {
         console.error('Error in getHospcode:', error);
-        console.log('Default HOSPCODE:', hisHospcode);
     }
 };
 const getDatetimeExpr = (db, dateCol, timeCol) => {

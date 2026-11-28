@@ -239,7 +239,7 @@ const updateAlive = async () => {
             version: packageJson.version || '',
             subversion: packageJson.subVersion || '',
             port: process.env.PORT || 0,
-            ip: ipServer.ip,
+            ip: ipServer?.ip,
             host_type: apiEnv || 'host',
             nodejs: process.version || '',
             platform: os.platform || '',

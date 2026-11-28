@@ -6,14 +6,53 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const moment_1 = __importDefault(require("moment"));
 const hismodel_1 = __importDefault(require("./../routes/his/hismodel"));
 const utils_1 = require("../utils/utils");
+const authenticate_1 = require("../middleware/authenticate");
+const moph_refer_1 = require("../middleware/moph-refer");
 const dbConnection = require('../plugins/db');
 let db = dbConnection('HIS');
 let hisHospcode = process.env.HOSPCODE;
 let token;
+const groupByCode = {
+    '10': '1',
+    '08': '2',
+    '8': '2',
+    '02': '3',
+    '2': '3',
+    '03': '3',
+    '3': '3',
+    '04': '3',
+    '4': '3',
+    '05': '3',
+    '5': '3',
+    '06': '3',
+    '6': '3',
+    '07': '3',
+    '7': '3',
+    '11': '3',
+    '12': '3',
+    '13': '3',
+    '14': '3',
+    '15': '3',
+};
+const getGrp = (code) => {
+    if (!code)
+        return null;
+    return groupByCode[code] ?? '4';
+};
 const addedColumn = ['seq', 'sdx', 'proc', 'udp'];
+let hospitalConfig;
 const processCMI = (async (dateStart = null, dateEnd = null) => {
-    dateStart = dateStart ? (0, moment_1.default)(dateStart).format('YYYY-MM-DD') : (0, moment_1.default)().subtract(35, 'days').format('YYYY-MM-DD');
-    dateEnd = dateEnd ? (0, moment_1.default)(dateEnd).format('YYYY-MM-DD') : (0, moment_1.default)().subtract(30, 'days').format('YYYY-MM-DD');
+    hospitalConfig = await (0, moph_refer_1.getHospitalConfig)();
+    if (!hospitalConfig || !hospitalConfig?.configure?.moph_cmi) {
+        console.info((0, moment_1.default)().format('HH:mm:ss'), '❌ CMI Config not found.');
+    }
+    const cmiConfig = hospitalConfig?.configure?.moph_cmi?.enable ?? false;
+    if (!cmiConfig) {
+        console.info((0, moment_1.default)().format('HH:mm:ss'), '⚠️ CMI sending not enabled.');
+    }
+    dateStart = dateStart ? (0, moment_1.default)(dateStart).format('YYYY-MM-DD') : (0, moment_1.default)().subtract(25, 'days').format('YYYY-MM-DD');
+    dateEnd = dateEnd ? (0, moment_1.default)(dateEnd).format('YYYY-MM-DD') : (0, moment_1.default)().subtract(20, 'days').format('YYYY-MM-DD');
+    console.log((0, moment_1.default)().format('HH:mm:ss'), `Processing CMI for date range: ${dateStart} to ${dateEnd}`);
     return await getIPD(dateStart, dateEnd);
 });
 const getIPD = (async (dateStart, dateEnd) => {
@@ -29,10 +68,18 @@ const getIPD = (async (dateStart, dateEnd) => {
             }
             date = (0, moment_1.default)(date).add(1, 'days').format('YYYY-MM-DD');
         } while (date <= dateEnd);
+        const onlyAdjRw = hospitalConfig?.configure?.moph_cmi?.rw_more_0 || false;
+        if (onlyAdjRw) {
+            rows = rows.filter(row => Number(row.adjrw || 0) > 0);
+        }
         if (rows.length > 0) {
+            console.log(rows.slice(0, 2));
             console.log((0, moment_1.default)().format('HH:mm:ss'), `DRG/CMI: Discharge founded ${rows.length} IPD discharges on ${dateStart} to ${dateEnd}`);
             let drgRows = [];
             for (let row of rows) {
+                const insure = row?.instype || row?.insure || row?.pttype || null;
+                const insuregrp = insure ? insure.substring(0, 2) : (row?.insuregrp || row?.pttype || null);
+                const grp = '';
                 let data = {
                     hcode: hisHospcode,
                     an: row.an,
@@ -41,13 +88,11 @@ const getIPD = (async (dateStart, dateEnd) => {
                     seq: row?.vn || row.seq || null,
                     sex: row?.sex, dob: row.dob || null,
                     age: row?.age?.year || 0, ageday: row?.age?.year == 0 ? row?.age?.days : 0,
-                    dateadm: (0, moment_1.default)(row?.datetime_admit).format('YYYY-MM-DD'),
-                    timeadm: (0, moment_1.default)(row?.datetime_admit).format('HHmm'),
-                    datedsc: (0, moment_1.default)(row?.datetime_discharge).format('YYYY-MM-DD'),
-                    timedsc: (0, moment_1.default)(row?.datetime_discharge).format('HHmm'),
-                    warddsc: row.warddsc || row.warddisch,
-                    dischs: row.dischstatus,
-                    discht: row.dischtype,
+                    dateadm: (0, moment_1.default)(row?.datetime_admit).format('YYYY-MM-DD HH:mm:ss'),
+                    datedsc: (0, moment_1.default)(row?.datetime_discharge).format('YYYY-MM-DD HH:mm:ss'),
+                    warddsc: row?.warddsc || row?.warddisch || row?.wardadmit || null,
+                    dischs: row?.dischstatus || row?.dischs || null,
+                    discht: row?.dischtype || row?.discht || null,
                     los: Number(row?.los || 0), actlos: Number(row?.actlos || 0),
                     pdx: '',
                     drpdx: null,
@@ -55,7 +100,10 @@ const getIPD = (async (dateStart, dateEnd) => {
                     proc: [],
                     referin: row?.referinhosp,
                     admwt: Number(row?.admwt || row?.admitweight || 0),
-                    insure: row?.instype || null,
+                    insure,
+                    inscl: row?.insclass || row?.inscl || null,
+                    insuregrp, grp,
+                    pttype: row?.pttype || row?.insuregrp || null,
                     total: Number(row?.price || 0),
                     mdc: row.mdc || row.drg.substring(0, 2),
                     drg: row.drg,
@@ -66,7 +114,7 @@ const getIPD = (async (dateStart, dateEnd) => {
                     err: row?.error || 0,
                     warn: row?.warning || 0,
                     tgrp: row.grouper_version,
-                    udp: row?.udp || row?.d_update || row?.lastupdate || null
+                    udp: row?.lastupdate || row?.d_update || row?.udp || null
                 };
                 let i = 0;
                 for (const d of row.dx) {
@@ -77,9 +125,7 @@ const getIPD = (async (dateStart, dateEnd) => {
                     }
                     else {
                         if (i++ < 12) {
-                            data.sdx.push(dx);
-                            data[`sdx${i}`] = dx;
-                            data[`drsdx${i}`] = d.provider || null;
+                            data.sdx.push({ diagcode: dx, diagtype: d.diagtype, dr: d.provider || null });
                         }
                     }
                 }
@@ -87,13 +133,12 @@ const getIPD = (async (dateStart, dateEnd) => {
                 for (const op of row.op) {
                     const proc = op.procedcode.replace(/\/|\-|\*/g, '+').replace('.', '');
                     if (proc && i++ < 20) {
-                        data.proc.push(proc);
-                        data[`proc${i}`] = proc;
-                        data[`drop${i}`] = op.provider || op.doctor || null;
-                        data[`datein${i}`] = op.timestart ? (0, moment_1.default)(op.timestart).format('YYYY-MM-DD') : null;
-                        data[`timein${i}`] = op.timestart ? (0, moment_1.default)(op.timestart).format('HHmm') : null;
-                        data[`dateout${i}`] = op.timefinish ? (0, moment_1.default)(op.timefinish).format('YYYY-MM-DD') : null;
-                        data[`timeout${i}`] = op.timefinish ? (0, moment_1.default)(op.timefinish).format('HHmm') : null;
+                        data.proc.push({
+                            procedurecode: proc,
+                            datein: op.timestart ? (0, moment_1.default)(op.timestart).format('YYYY-MM-DD HH:mm:ss') : null,
+                            dateout: op.timefinish ? (0, moment_1.default)(op.timefinish).format('YYYY-MM-DD HH:mm:ss') : null,
+                            dr: op.provider || op.doctor || null
+                        });
                     }
                 }
                 drgRows.push(data);
@@ -156,26 +201,26 @@ async function getIPDDischarge(date) {
     }
 }
 async function sendingToMoph(rows) {
+    if (!rows || rows.length === 0) {
+        console.log((0, moment_1.default)().format('HH:mm:ss'), 'DRG/CMI: No rows to send to MOPH.');
+        return [];
+    }
+    console.log(rows.length, rows.slice(0, 2));
     try {
-        await getToken();
+        token = await (0, authenticate_1.getNReferToken)();
+        if (!token) {
+            console.error((0, moment_1.default)().format('HH:mm:ss'), 'DRG/CMI: Cannot get MOPH API token.');
+            return null;
+        }
         let results = [];
         for (let row of rows) {
-            const result = await sendRow(row);
-            results.push(result);
         }
-        console.table(rows[2]);
         return results;
     }
     catch (error) {
         console.error((0, moment_1.default)().format('HH:mm:ss'), 'DRG/CMI: Error in sendingToMoph:', error.message || error);
         throw error;
     }
-}
-async function getToken() {
-    if (token) {
-        return token;
-    }
-    return token;
 }
 async function sendRow(row) {
     try {

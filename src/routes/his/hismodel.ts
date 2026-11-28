@@ -1,5 +1,4 @@
 // ห้ามแก้ไข file นี้ //
-console.log('HIS Provider:', process.env.HIS_PROVIDER);
 const hisProvider = (process.env.HIS_PROVIDER || 'unknown-his').toLowerCase();
 const modelPath = '../../models/his';
 
