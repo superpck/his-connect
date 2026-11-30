@@ -380,7 +380,10 @@ class HisHosxpv3Model {
             .leftJoin('doctor', 'o.doctor', 'doctor.code')
             .leftJoin('er_nursing_detail as er', 'er.vn', 'o.vn')
             .leftJoin(`spclty`, 'o.spclty', 'spclty.spclty')
-            .leftJoin(`clinic`, 'o.cur_dep', 'clinic.clinic');
+            .leftJoin(`clinic`, 'o.cur_dep', 'clinic.clinic')
+            .leftJoin(`er_regist`, 'er_regist.vn', 'o.vn')
+            .leftJoin(`er_emergency_type`, `er_emergency_type.er_emergency_type`, `er_regist.er_emergency_type`)
+            .leftJoin(`accident_transport_type`, 'er.accident_transport_type_id', 'accident_transport_type.accident_transport_type_id');
         if (Array.isArray(searchText)) {
             query.whereRaw(`${targetCol} IN (${searchText.map(() => '?').join(',')})`, searchText);
         }
