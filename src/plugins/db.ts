@@ -65,6 +65,20 @@ const options: Record<string, any> = {
   }
 };
 
+// MySQL >= 5.7.8: max_execution_time (ms), MariaDB >= 10.1.1: max_statement_time (sec)
+const getServerTimeoutSql = (versionStr: string): string | null => {
+  const str = String(versionStr || '');
+  const isMaria = /mariadb/i.test(str);
+  // MariaDB บางรุ่นรายงานเป็น "5.5.5-10.x.x-MariaDB"
+  const m = str.replace(/^5\.5\.5-/, '').match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return null;
+  const ver = +m[1] * 1e6 + +m[2] * 1e3 + +m[3];
+  if (isMaria) {
+    return ver >= 10001001 ? `SET SESSION max_statement_time = ${queryTimeout}` : null;
+  }
+  return ver >= 5007008 ? `SET SESSION max_execution_time = ${queryTimeout * 1000}` : null;
+};
+
 const dbConnection = (type = 'HIS') => {
   type = type.toUpperCase();
 
@@ -147,9 +161,14 @@ const dbConnection = (type = 'HIS') => {
       pool: {
         min: 0,
         max: 10,
-        // สั่งให้ MySQL Server ตัด query ที่รันเกินเวลา
+        // ตรวจ vendor/version ของ server ก่อน แล้วค่อยตั้งค่า query timeout ฝั่ง server
+        // ถ้า server ไม่รองรับหรือตั้งค่าไม่สำเร็จ ให้ข้าม ไม่ทำให้การเชื่อมต่อล้มเหลว
         afterCreate: (conn, done) => {
-          conn.query(`SET SESSION max_execution_time = ${queryTimeout * 1000};`, done);
+          conn.query('SELECT VERSION() AS v', (err, rows) => {
+            const sql = err ? null : getServerTimeoutSql(rows?.[0]?.v);
+            if (!sql) return done(null, conn);
+            conn.query(sql, () => done(null, conn));
+          });
         }
       },
       debug: false,

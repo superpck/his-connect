@@ -1,7 +1,7 @@
 {
   "name": "his-connect",
-  "version": "3.11.3",
-  "subVersion": "2026.11.28-2",
+  "version": "3.11.4",
+  "subVersion": "2026.11.30-1",
   "private": true,
   "license": "MIT",
   "scripts": {
