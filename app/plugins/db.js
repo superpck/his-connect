@@ -58,6 +58,18 @@ const options = {
         }
     }
 };
+const getServerTimeoutSql = (versionStr) => {
+    const str = String(versionStr || '');
+    const isMaria = /mariadb/i.test(str);
+    const m = str.replace(/^5\.5\.5-/, '').match(/(\d+)\.(\d+)\.(\d+)/);
+    if (!m)
+        return null;
+    const ver = +m[1] * 1e6 + +m[2] * 1e3 + +m[3];
+    if (isMaria) {
+        return ver >= 10001001 ? `SET SESSION max_statement_time = ${queryTimeout}` : null;
+    }
+    return ver >= 5007008 ? `SET SESSION max_execution_time = ${queryTimeout * 1000}` : null;
+};
 const dbConnection = (type = 'HIS') => {
     type = type.toUpperCase();
     const config = options[type];
@@ -140,7 +152,12 @@ const dbConnection = (type = 'HIS') => {
                 min: 0,
                 max: 10,
                 afterCreate: (conn, done) => {
-                    conn.query(`SET SESSION max_execution_time = ${queryTimeout * 1000};`, done);
+                    conn.query('SELECT VERSION() AS v', (err, rows) => {
+                        const sql = err ? null : getServerTimeoutSql(rows?.[0]?.v);
+                        if (!sql)
+                            return done(null, conn);
+                        conn.query(sql, () => done(null, conn));
+                    });
                 }
             },
             debug: false,
