@@ -4,11 +4,6 @@
 
 [MOPH HIS Connect Getting Start](https://superpck.github.io/his-connect/)
 
-## การติดตั้ง
-
-- ติดตั้งด้วย Docker จาก [MOPH HIS Connect Docker](https://hub.docker.com/r/superpck/his-connect) (แนะนำ)
-- คู่มือการติดตั้งด้วย NodeJS [เอกสารขั้นตอนการติดตั้ง API](https://connect.moph.go.th/pher-plus/#/main/api-installation)
-
 # ข้อควรระวัง
 
 ```
