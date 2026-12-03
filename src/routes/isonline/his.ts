@@ -237,7 +237,9 @@ const router = (fastify, { }, next) => {
           searchText = date;
         }
         // const rows = await hisModel_.getOpdService(global.dbHIS, hn, date, 'vn', visitNo);
-        let rows = await hisConnect.getService(global.dbHIS, columnName, searchText, date);
+        let rows = provider === 'hosxpv3'
+          ? await hisConnect.getOpdServiceForIsOnline(global.dbHIS, columnName, searchText, date)
+          : await hisConnect.getService(global.dbHIS, columnName, searchText, date);
         // if (rows.length > 0 && !visitNo && hn && date) {
         //   rows = rows.filter((row: any) => row.hn === hn && row.date_serv === date);
         // }
