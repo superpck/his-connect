@@ -369,6 +369,49 @@ export class HisHosxpv3Model {
     const result = await db.raw(sql, [searchText]);
     return result[0];
   }
+  // IS Online's visit search historically uses opdscreen as the source of VN.
+  getOpdServiceForIsOnline(db: Knex, columnName: string, searchText: any, dateServ: string | null = null) {
+    const columns = { hn: 'opdscreen.hn', visitNo: 'opdscreen.vn', date_serv: 'opdscreen.vstdate' };
+    const column = columns[columnName];
+    if (!column) throw new Error('Invalid visit search field');
+
+    const query = db('opdscreen')
+      .leftJoin('ovst', 'ovst.vn', 'opdscreen.vn')
+      .leftJoin('vn_stat', 'vn_stat.vn', 'opdscreen.vn')
+      .leftJoin('er_regist', 'er_regist.vn', 'ovst.vn')
+      .leftJoin('er_nursing_detail', 'er_nursing_detail.vn', 'opdscreen.vn')
+      .leftJoin('ipt', 'ipt.vn', 'opdscreen.vn')
+      .leftJoin('referin', 'referin.vn', 'opdscreen.vn')
+      .leftJoin('er_emergency_type', 'er_emergency_type.er_emergency_type', 'er_regist.er_emergency_type')
+      .leftJoin('accident_place_type', 'accident_place_type.accident_place_type_id', 'er_nursing_detail.accident_place_type_id')
+      .leftJoin('accident_transport_type', 'accident_transport_type.accident_transport_type_id', 'er_nursing_detail.accident_transport_type_id')
+      .leftJoin('accident_person_type', 'accident_person_type.accident_person_type_id', 'er_nursing_detail.accident_person_type_id')
+      .leftJoin('clinic', 'ovst.cur_dep', 'clinic.clinic')
+      .select('opdscreen.hn', 'opdscreen.vn as visitno', 'opdscreen.vn as vn', 'opdscreen.vn as seq',
+        'opdscreen.vstdate as date', 'opdscreen.vstdate as date_serv',
+        'opdscreen.vsttime as time', 'opdscreen.vsttime as time_serv', 'vn_stat.item_money as price',
+        'ovst.cur_dep as clinic_local_code', 'clinic.name as clinic_local_name',
+        'opdscreen.bps as bp_systolic', 'opdscreen.bpd as bp_diastolic',
+        'opdscreen.pulse as pr', 'opdscreen.rr', 'ovst.vstdate as hdate', 'ovst.vsttime as htime',
+        'er_nursing_detail.gcs_e', 'er_nursing_detail.gcs_v', 'er_nursing_detail.gcs_m',
+        'er_nursing_detail.gcs_e as eye', 'er_nursing_detail.gcs_v as verbal', 'er_nursing_detail.gcs_m as motor',
+        'er_nursing_detail.er_accident_type_id as cause', 'accident_place_type.export_code as apoint',
+        'accident_transport_type.export_code as injt', 'accident_person_type.export_code as injp',
+        'er_nursing_detail.accident_airway_type_id as airway', 'er_nursing_detail.accident_alcohol_type_id as risk1',
+        'er_nursing_detail.accident_drug_type_id as risk2', 'er_nursing_detail.accident_belt_type_id as risk3',
+        'er_nursing_detail.accident_helmet_type_id as risk4', 'er_nursing_detail.accident_bleed_type_id as blood',
+        'er_nursing_detail.accident_splint_type_id as splintc', 'er_nursing_detail.accident_splint_type_id as splint',
+        'er_nursing_detail.accident_fluid_type_id as iv', 'er_nursing_detail.accident_type_1 as br1',
+        'er_nursing_detail.accident_type_2 as br2', 'er_nursing_detail.accident_type_3 as tinj',
+        'er_nursing_detail.accident_type_4 as ais1', 'er_nursing_detail.accident_type_5 as ais2',
+        'er_regist.finish_time as disc_date_er', 'er_emergency_type.export_code as cause_t',
+        'ipt.ward as wardcode', 'referin.refer_hospcode as htohosp');
+
+    if (Array.isArray(searchText)) query.whereIn(column, searchText);
+    else query.where(column, searchText);
+    if (dateServ && column !== 'opdscreen.vstdate') query.where('opdscreen.vstdate', dateServ);
+    return query;
+  }
   async getService(db: Knex, columnName: string, searchText: any, dateServ: any = null, hospCode = hisHospcode) {
     // 1. Mapping Column Name (Sanitize input)
     const colMap = {
@@ -499,13 +542,13 @@ export class HisHosxpv3Model {
       'er.pupil_l as pupil_left',
       'er.pupil_r as pupil_right',
       db.raw(`CASE 
-                    WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
-                    WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
-                    WHEN o.ovstost = '54' THEN '3' 
-                    WHEN o.ovstost = '52' THEN '4' 
-                    WHEN o.ovstost IN ('57', '58') THEN '7' 
-                    ELSE 'N' 
-                END as TYPEOUT`),
+                  WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
+                  WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
+                  WHEN o.ovstost = '54' THEN '3' 
+                  WHEN o.ovstost = '52' THEN '4' 
+                  WHEN o.ovstost IN ('57', '58') THEN '7' 
+                  ELSE 'N' 
+              END as TYPEOUT`),
       'o.ovstost as result_code_local',
       'ovstost.export_code as type_out', 'o.doctor as dr',
       'doctor.licenseno as provider',
@@ -2401,6 +2444,7 @@ export class HisHosxpv3Model {
       });
     }
   }
+
   async opdVisitTime(db: Knex, visitNo: any) {
     if (!Array.isArray(visitNo)) {
       visitNo = [visitNo];
@@ -2418,21 +2462,6 @@ export class HisHosxpv3Model {
       row.time_end = null;
       return row;
     });
-
-    // let opdScreen = await db('opdscreen')
-    //   .select('vn', 'vstdate', 'vsttime', 'begintime', 'outtime', 'endtime')
-    //   .whereIn('vn', visitNo)
-    //   .orderBy('vn');
-    // opdScreen = opdScreen.filter((row) =>
-    //   row.begintime || row.endtime || row.outtime
-    // );
-    // opdScreen = opdScreen.map((row) => {
-    //   row.stage_code = 'SCR';
-    //   const time_end = row.endtime || row.outtime || null;
-    //   row.time_start = row.begintime ? row.vstdate + ' ' + row.begintime : null;
-    //   row.time_end = time_end ? row.vstdate + ' ' + time_end : null;
-    //   return row;
-    // });
 
     let pe = await db('ovst_doctor_sign')
       .leftJoin('doctor as d', 'ovst_doctor_sign.doctor', 'd.code')
@@ -2470,24 +2499,6 @@ export class HisHosxpv3Model {
         time_end: item.service_end_datetime
       }
     });
-    /*
-      `ovst_service_time_id` int(11) NOT NULL,
-      `vn` varchar(12) NOT NULL,
-      `depcode` char(3) NOT NULL,
-      `doctor` varchar(15) DEFAULT NULL,
-      `service_date` date DEFAULT NULL,
-      `service_begin_datetime` datetime DEFAULT NULL,
-      `service_end_datetime` datetime DEFAULT NULL,
-      `service_time_hour` int(11) DEFAULT NULL,
-      `service_time_minute` int(11) DEFAULT NULL,
-      `service_time_minute_total` int(11) DEFAULT NULL,
-      `staff` varchar(25) DEFAULT NULL,
-      `update_datetime` datetime DEFAULT NULL,
-      `service_time_second` int(11) DEFAULT NULL,
-      `ovst_service_time_type_code` varchar(25) DEFAULT NULL,
-      `computer_name` varchar(100) DEFAULT NULL,
-      `opd_dep_queue_id` int(11) DEFAULT NULL,
-    */
     let data = [...serviceTime, ...opdVS, ...pe];
     data = data.map((row) => {
       row.time_check = row.time_end || row.time_start || null;
@@ -2497,4 +2508,5 @@ export class HisHosxpv3Model {
       .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
     return data;
   }
+
 }
