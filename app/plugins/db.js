@@ -130,7 +130,6 @@ const dbConnection = (type = 'HIS') => {
                 password: connection.password,
                 searchPath: [connection.schema || 'public'],
                 database: connection.database,
-                statement_timeout: queryTimeout * 1000
             },
             pool: {
                 min: 0,
