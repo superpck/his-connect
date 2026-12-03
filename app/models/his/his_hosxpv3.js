@@ -314,6 +314,32 @@ class HisHosxpv3Model {
         const result = await db.raw(sql, [searchText]);
         return result[0];
     }
+    getOpdServiceForIsOnline(db, columnName, searchText, dateServ = null) {
+        const columns = { hn: 'opdscreen.hn', visitNo: 'opdscreen.vn', date_serv: 'opdscreen.vstdate' };
+        const column = columns[columnName];
+        if (!column)
+            throw new Error('Invalid visit search field');
+        const query = db('opdscreen')
+            .leftJoin('ovst', 'ovst.vn', 'opdscreen.vn')
+            .leftJoin('vn_stat', 'vn_stat.vn', 'opdscreen.vn')
+            .leftJoin('er_regist', 'er_regist.vn', 'ovst.vn')
+            .leftJoin('er_nursing_detail', 'er_nursing_detail.vn', 'opdscreen.vn')
+            .leftJoin('ipt', 'ipt.vn', 'opdscreen.vn')
+            .leftJoin('referin', 'referin.vn', 'opdscreen.vn')
+            .leftJoin('er_emergency_type', 'er_emergency_type.er_emergency_type', 'er_regist.er_emergency_type')
+            .leftJoin('accident_place_type', 'accident_place_type.accident_place_type_id', 'er_nursing_detail.accident_place_type_id')
+            .leftJoin('accident_transport_type', 'accident_transport_type.accident_transport_type_id', 'er_nursing_detail.accident_transport_type_id')
+            .leftJoin('accident_person_type', 'accident_person_type.accident_person_type_id', 'er_nursing_detail.accident_person_type_id')
+            .leftJoin('clinic', 'ovst.cur_dep', 'clinic.clinic')
+            .select('opdscreen.hn', 'opdscreen.vn as visitno', 'opdscreen.vn as vn', 'opdscreen.vn as seq', 'opdscreen.vstdate as date', 'opdscreen.vstdate as date_serv', 'opdscreen.vsttime as time', 'opdscreen.vsttime as time_serv', 'vn_stat.item_money as price', 'ovst.cur_dep as clinic_local_code', 'clinic.name as clinic_local_name', 'opdscreen.bps as bp_systolic', 'opdscreen.bpd as bp_diastolic', 'opdscreen.pulse as pr', 'opdscreen.rr', 'ovst.vstdate as hdate', 'ovst.vsttime as htime', 'er_nursing_detail.gcs_e', 'er_nursing_detail.gcs_v', 'er_nursing_detail.gcs_m', 'er_nursing_detail.gcs_e as eye', 'er_nursing_detail.gcs_v as verbal', 'er_nursing_detail.gcs_m as motor', 'er_nursing_detail.er_accident_type_id as cause', 'accident_place_type.export_code as apoint', 'accident_transport_type.export_code as injt', 'accident_person_type.export_code as injp', 'er_nursing_detail.accident_airway_type_id as airway', 'er_nursing_detail.accident_alcohol_type_id as risk1', 'er_nursing_detail.accident_drug_type_id as risk2', 'er_nursing_detail.accident_belt_type_id as risk3', 'er_nursing_detail.accident_helmet_type_id as risk4', 'er_nursing_detail.accident_bleed_type_id as blood', 'er_nursing_detail.accident_splint_type_id as splintc', 'er_nursing_detail.accident_splint_type_id as splint', 'er_nursing_detail.accident_fluid_type_id as iv', 'er_nursing_detail.accident_type_1 as br1', 'er_nursing_detail.accident_type_2 as br2', 'er_nursing_detail.accident_type_3 as tinj', 'er_nursing_detail.accident_type_4 as ais1', 'er_nursing_detail.accident_type_5 as ais2', 'er_regist.finish_time as disc_date_er', 'er_emergency_type.export_code as cause_t', 'ipt.ward as wardcode', 'referin.refer_hospcode as htohosp');
+        if (Array.isArray(searchText))
+            query.whereIn(column, searchText);
+        else
+            query.where(column, searchText);
+        if (dateServ && column !== 'opdscreen.vstdate')
+            query.where('opdscreen.vstdate', dateServ);
+        return query;
+    }
     async getService(db, columnName, searchText, dateServ = null, hospCode = hisHospcode) {
         const colMap = {
             'visitNo': 'os.vn',
@@ -425,13 +451,13 @@ class HisHosxpv3Model {
             'er.pupil_l as pupil_left',
             'er.pupil_r as pupil_right',
             db.raw(`CASE 
-                    WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
-                    WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
-                    WHEN o.ovstost = '54' THEN '3' 
-                    WHEN o.ovstost = '52' THEN '4' 
-                    WHEN o.ovstost IN ('57', '58') THEN '7' 
-                    ELSE 'N' 
-                END as TYPEOUT`),
+                  WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
+                  WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
+                  WHEN o.ovstost = '54' THEN '3' 
+                  WHEN o.ovstost = '52' THEN '4' 
+                  WHEN o.ovstost IN ('57', '58') THEN '7' 
+                  ELSE 'N' 
+              END as TYPEOUT`),
             'o.ovstost as result_code_local',
             'ovstost.export_code as type_out', 'o.doctor as dr',
             'doctor.licenseno as provider',
@@ -1877,6 +1903,63 @@ class HisHosxpv3Model {
                 return row.service_status_name && (row.service_status_name.includes('ตรวจแล้ว') || row.service_status_name.includes('รอรับยา'));
             });
         }
+    }
+    async opdVisitTime(db, visitNo) {
+        if (!Array.isArray(visitNo)) {
+            visitNo = [visitNo];
+        }
+        let opdVS = await db('opdscreen_bp')
+            .select('vn', 'screen_date', 'screen_time')
+            .whereIn('vn', visitNo)
+            .whereNotNull('screen_date')
+            .whereNotNull('screen_time')
+            .orderBy('vn');
+        opdVS = opdVS.map((row) => {
+            row.stage_code = 'SCR';
+            row.time_start = (0, dayjs_1.default)(row.screen_date).format('YYYY-MM-DD') + ' ' + row.screen_time;
+            row.time_end = null;
+            return row;
+        });
+        let pe = await db('ovst_doctor_sign')
+            .leftJoin('doctor as d', 'ovst_doctor_sign.doctor', 'd.code')
+            .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
+            .select('ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime as time_end', 'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code', 'provider_type.provider_type_name')
+            .whereIn('vn', visitNo)
+            .whereNotNull('ovst_doctor_sign.doctor')
+            .orderBy(['ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime']);
+        pe = pe.map((row) => {
+            const provider_type_code = row.provider_type_code || '';
+            row.reference_type = provider_type_code.startsWith('01') ? 'DR' :
+                provider_type_code.startsWith('02') ? 'DENT' :
+                    provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+            row.stage_code = 'PE';
+            row.time_end = row.time_end ? (0, dayjs_1.default)(row.time_end).format('YYYY-MM-DD HH:mm:ss') : null;
+            row.reference_code = row.reference_code || row.cid;
+            return row;
+        });
+        let result = await db('ovst_service_time as v')
+            .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
+            .select('v.*', 'dep.department')
+            .whereIn('vn', visitNo)
+            .orderBy('service_end_datetime', 'desc');
+        let serviceTime = result.map((item) => {
+            return {
+                vn: item.vn,
+                stage_code: 'SERVICE',
+                clinic_code: item.depcode,
+                clinic_name: item.department,
+                time_start: item.service_begin_datetime,
+                time_end: item.service_end_datetime
+            };
+        });
+        let data = [...serviceTime, ...opdVS, ...pe];
+        data = data.map((row) => {
+            row.time_check = row.time_end || row.time_start || null;
+            return row;
+        })
+            .filter((row) => row.time_check !== null)
+            .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+        return data;
     }
 }
 exports.HisHosxpv3Model = HisHosxpv3Model;
