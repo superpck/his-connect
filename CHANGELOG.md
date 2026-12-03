@@ -8,6 +8,10 @@
   - ยกเลิกการใช้ Model ISOnline ไปใช้ HIS แทน
   - เพิ่มการส่ง cmi
 
+# 3.11.5
+## Feature
+  - เพิ่มการส่งข้อมูลระยะเวลาผู้ป่วยนอก
+
 # 3.11.4
 ## Bug fix
   - แก้ปัญหา connect MySQL/MariaDB ไม่ได้ (Unknown system variable 'max_execution_time') ในบางเครื่อง โดยตรวจ vendor/version ของ DB ก่อนตั้งค่า query timeout ฝั่ง server (MySQL >= 5.7.8 ใช้ max_execution_time, MariaDB >= 10.1.1 ใช้ max_statement_time, รุ่นเก่ากว่าข้ามการตั้งค่า)

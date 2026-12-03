@@ -512,9 +512,11 @@ class HisHosxpv4Model {
             .leftJoin('er_nursing_detail as er', 'er.vn', 'o.vn')
             .leftJoin(`spclty`, 'o.spclty', 'spclty.spclty')
             .leftJoin(`clinic`, 'o.cur_dep', 'clinic.clinic')
+            .leftJoin(`clinic as clinic2`, 'o.main_dep', 'clinic.clinic')
             .leftJoin(`er_regist`, 'er_regist.vn', 'o.vn')
             .leftJoin(`er_emergency_type`, `er_emergency_type.er_emergency_type`, `er_regist.er_emergency_type`)
-            .leftJoin(`accident_transport_type`, 'er.accident_transport_type_id', 'accident_transport_type.accident_transport_type_id');
+            .leftJoin(`accident_transport_type`, 'er.accident_transport_type_id', 'accident_transport_type.accident_transport_type_id')
+            .leftJoin('ovstost', 'ovstost.ovstost', 'o.ovstost');
         if (Array.isArray(searchText)) {
             query.whereRaw(`${targetCol} IN (${searchText.map(() => '?').join(',')})`, searchText);
         }
@@ -531,6 +533,7 @@ class HisHosxpv4Model {
             'os.seq_id', 'o.vn', 'o.vn as SEQ', 'o.cur_dep as clinic_local_code',
             'clinic.name as clinic_local_name', 'spclty.provis_code as clinic_code',
             'spclty.name as clinic_name',
+            'o.main_dep as clinic_local_code2', 'clinic2.name as clinic_local_name2',
             db.raw(`${sqlDate('o.vstdate')} as "DATE_SERV"`),
             db.raw(`${sqlTime('o.vsttime')} as "TIME_SERV"`),
             db.raw(`CASE WHEN v.village_moo <> '0' THEN '1' ELSE '2' END as "LOCATION"`),
@@ -557,9 +560,11 @@ class HisHosxpv4Model {
                   WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
                   WHEN o.ovstost = '54' THEN '3' 
                   WHEN o.ovstost = '52' THEN '4' 
-                  ELSE '7' 
+                  WHEN o.ovstost IN ('57', '58') THEN '7' 
+                  ELSE 'N' 
               END as TYPEOUT`),
-            'o.doctor as dr',
+            'o.ovstost as result_code_local',
+            'ovstost.export_code as type_out', 'o.doctor as dr',
             'doctor.licenseno as provider',
             db.raw(`${sqlNum('vn.inc01 + vn.inc12', 2)} as COST`),
             db.raw(`${sqlNum('vn.item_money', 2)} as PRICE`),
@@ -586,6 +591,7 @@ class HisHosxpv4Model {
             'er.accident_place_type_id as apoint',
             'er.accident_place as apointname',
             'er_regist.finish_time as disc_date_er',
+            'er_regist.leave_datetime as er_leave_datetime',
             'er_emergency_type.export_code as cause_t'
         ]);
     }
@@ -1854,6 +1860,63 @@ class HisHosxpv4Model {
         catch (error) {
             throw error;
         }
+    }
+    async opdVisitTime(db, visitNo) {
+        if (!Array.isArray(visitNo)) {
+            visitNo = [visitNo];
+        }
+        let opdVS = await db('opdscreen_bp')
+            .select('vn', 'screen_date', 'screen_time')
+            .whereIn('vn', visitNo)
+            .whereNotNull('screen_date')
+            .whereNotNull('screen_time')
+            .orderBy('vn');
+        opdVS = opdVS.map((row) => {
+            row.stage_code = 'SCR';
+            row.time_start = (0, dayjs_1.default)(row.screen_date).format('YYYY-MM-DD') + ' ' + row.screen_time;
+            row.time_end = null;
+            return row;
+        });
+        let pe = await db('ovst_doctor_sign')
+            .leftJoin('doctor as d', 'ovst_doctor_sign.doctor', 'd.code')
+            .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
+            .select('ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime as time_end', 'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code', 'provider_type.provider_type_name')
+            .whereIn('vn', visitNo)
+            .whereNotNull('ovst_doctor_sign.doctor')
+            .orderBy(['ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime']);
+        pe = pe.map((row) => {
+            const provider_type_code = row.provider_type_code || '';
+            row.reference_type = provider_type_code.startsWith('01') ? 'DR' :
+                provider_type_code.startsWith('02') ? 'DENT' :
+                    provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+            row.stage_code = 'PE';
+            row.time_end = row.time_end ? (0, dayjs_1.default)(row.time_end).format('YYYY-MM-DD HH:mm:ss') : null;
+            row.reference_code = row.reference_code || row.cid;
+            return row;
+        });
+        let result = await db('ovst_service_time as v')
+            .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
+            .select('v.*', 'dep.department')
+            .whereIn('vn', visitNo)
+            .orderBy('service_end_datetime', 'desc');
+        let serviceTime = result.map((item) => {
+            return {
+                vn: item.vn,
+                stage_code: 'SERVICE',
+                clinic_code: item.depcode,
+                clinic_name: item.department,
+                time_start: item.service_begin_datetime,
+                time_end: item.service_end_datetime
+            };
+        });
+        let data = [...serviceTime, ...opdVS, ...pe];
+        data = data.map((row) => {
+            row.time_check = row.time_end || row.time_start || null;
+            return row;
+        })
+            .filter((row) => row.time_check !== null)
+            .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+        return data;
     }
 }
 exports.HisHosxpv4Model = HisHosxpv4Model;
