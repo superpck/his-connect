@@ -142,7 +142,9 @@ const router = (fastify, {}, next) => {
                     columnName = 'date_serv';
                     searchText = date;
                 }
-                let rows = await hisConnect.getService(global.dbHIS, columnName, searchText, date);
+                let rows = provider === 'hosxpv3'
+                    ? await hisConnect.getOpdServiceForIsOnline(global.dbHIS, columnName, searchText, date)
+                    : await hisConnect.getService(global.dbHIS, columnName, searchText, date);
                 res.send({ statusCode: http_status_codes_1.StatusCodes.OK, rows });
             }
             catch (error) {

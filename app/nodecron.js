@@ -14,6 +14,7 @@ const helpers_1 = require("./cron/helpers");
 const leader_1 = require("./cron/leader");
 const jobRunner_1 = require("./cron/jobRunner");
 const schedule_1 = require("./cron/schedule");
+const service_time_1 = require("./task/service-time");
 const cron = require('node-cron');
 const referCrontab = require('./routes/refer/crontab');
 const UATMode = process.env.UAT_MODE || null;
@@ -46,6 +47,10 @@ function runScheduledJobs(timingSchedule, random) {
         console.log(`   --> 📅 Daily Task: Executing Ward Name & Bed No...`);
         (0, jobRunner_1.runJob)('sendWardName', moph_erp_1.sendWardName, true);
         (0, jobRunner_1.runJob)('sendBedNo', moph_erp_1.sendBedNo, true);
+    }
+    if ([3, 11, random.hour].includes(hourNow) && minuteNow === random.minute) {
+        console.log(`   --> 📅 Daily Task: Executing opdTimeService...`);
+        (0, jobRunner_1.runJob)('opdTimeService', service_time_1.opdTimeService, true);
     }
     const nrefer = timingSchedule['nrefer'];
     if (nrefer.autosend && minuteSinceMidnight % nrefer.minute === 0) {
@@ -106,7 +111,7 @@ async function cronjob(fastify) {
             (0, jobRunner_1.runJob)('updateAlive', moph_erp_1.updateAlive, true);
             (0, jobRunner_1.runJob)('sendWardName', moph_erp_1.sendWardName, true);
             (0, jobRunner_1.runJob)('sendBedNo', moph_erp_1.sendBedNo, true);
-        }, 10000);
+        }, 5000);
     }
     let tickCount = 0;
     const scheduledTask = cron.schedule(timingSch, () => {
