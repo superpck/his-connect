@@ -10,6 +10,7 @@ import { getErrorMessage, getTimestamp, withTimeout } from "./cron/helpers";
 import { logProcessState, processState, updateProcessState } from "./cron/leader";
 import { logJobStatus, runJob } from "./cron/jobRunner";
 import { configureTimingSchedules, logScheduledServices, TimingSchedules } from "./cron/schedule";
+import { opdTimeService } from "./task/service-time";
 
 const cron = require('node-cron');
 const referCrontab = require('./routes/refer/crontab');
@@ -59,6 +60,11 @@ function runScheduledJobs(timingSchedule: TimingSchedules, random: RandomTimes):
     console.log(`   --> 📅 Daily Task: Executing Ward Name & Bed No...`);
     runJob('sendWardName', sendWardName, true);
     runJob('sendBedNo', sendBedNo, true);
+  }
+
+  if ([3, 11 ,random.hour].includes(hourNow) && minuteNow === random.minute) {
+    console.log(`   --> 📅 Daily Task: Executing opdTimeService...`);
+    runJob('opdTimeService', opdTimeService, true);
   }
 
   const nrefer = timingSchedule['nrefer'];
@@ -141,11 +147,12 @@ export default async function cronjob(fastify: FastifyInstance): Promise<void> {
       runJob('sendBedNo', sendBedNo, true);
 
       // *** for test only ******************
+      // opdTimeService();
       // runJob('mophCMI', () => mophCMI.processCMI(), true);
       // mophIot.processIoT();
       // mophAppointment.process('2026-02-08');
       // *** end test ***********************
-    }, 10000);
+    }, 5000);
   }
 
   let tickCount = 0;

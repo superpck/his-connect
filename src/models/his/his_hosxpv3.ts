@@ -369,7 +369,177 @@ export class HisHosxpv3Model {
     const result = await db.raw(sql, [searchText]);
     return result[0];
   }
-  async getService(db: Knex, columnName: string, searchText: any, dateServ: string | null = null, hospCode = hisHospcode) {
+  async getService(db: Knex, columnName: string, searchText: any, dateServ: any = null, hospCode = hisHospcode) {
+    // 1. Mapping Column Name (Sanitize input)
+    const colMap = {
+      'visitNo': 'os.vn',
+      'vn': 'os.vn',
+      'seq_id': 'os.seq_id',
+      'hn': 'o.hn',
+      'date_serv': 'o.vstdate'
+    };
+    // ถ้าไม่เจอใน map ให้ใช้ค่าเดิม (แต่ควรระวัง SQL Injection หาก columnName มาจาก User โดยตรง)
+    const targetCol = colMap[columnName] || columnName;
+
+    // 2. ตรวจสอบ Driver
+    const driver = db.client.driverName; // 'mysql', 'pg', 'mssql'
+
+    // --- Helper Functions ---
+
+    // จัดการวันที่ (Date)
+    const sqlDate = (field) => {
+      // Logic เช็คค่าว่างแบบครอบจักรวาล
+      const nullCheck = (driver === 'mysql' || driver === 'mysql2')
+        ? `(${field} IS NULL OR ${field} = '' OR CAST(${field} AS CHAR) LIKE '0000-00-00%')`
+        : `(${field} IS NULL)`; // PG/MSSQL เป็น Date แท้ ไม่ต้องเช็ค string 0000-00-00
+
+      if (driver === 'pg') return `CASE WHEN ${nullCheck} THEN '' ELSE TO_CHAR(${field}, 'YYYY-MM-DD') END`;
+      if (driver === 'mssql') return `CASE WHEN ${nullCheck} THEN '' ELSE FORMAT(${field}, 'yyyy-MM-dd') END`;
+      return `CASE WHEN ${nullCheck} THEN '' ELSE DATE_FORMAT(${field}, '%Y-%m-%d') END`;
+    };
+
+    // จัดการเวลา (Time) -> Output format: HHmmss (เช่น 103000)
+    const sqlTime = (field) => {
+      const nullCheck = (driver === 'mysql' || driver === 'mysql2')
+        ? `(${field} IS NULL OR ${field} = '')`
+        : `(${field} IS NULL)`;
+
+      if (driver === 'pg') return `CASE WHEN ${nullCheck} THEN '' ELSE TO_CHAR(${field}, 'HH24:MI:SS') END`;
+      if (driver === 'mssql') return `CASE WHEN ${nullCheck} THEN '' ELSE FORMAT(${field}, 'HH:mm:ss') END`;
+      return `CASE WHEN ${nullCheck} THEN '' ELSE TIME_FORMAT(${field}, '%H:%i:%s') END`;
+    };
+
+    // จัดการตัวเลข (Number) -> Output เป็น String ทศนิยมตามกำหนด ไม่เอา comma (REPLACE logic เดิม)
+    const sqlNum = (field, decimal = 0) => {
+      if (driver === 'pg' || driver === 'postgres' || driver === 'postgresql') {
+        return `COALESCE(CAST(ROUND(CAST(${field} AS NUMERIC), ${decimal}) AS TEXT), '0')`;
+      } else if (driver === 'mssql' || driver === 'sqlserver') {
+        // MSSQL ใช้ STR หรือ CAST
+        return `COALESCE(CAST(CAST(${field} AS DECIMAL(18, ${decimal})) AS VARCHAR), '0')`;
+      } else {
+        // MySQL ใช้ FORMAT แล้วลบ comma ออก
+        return `CASE WHEN ${field} IS NOT NULL THEN REPLACE(FORMAT(${field}, ${decimal}), ',', '') ELSE '0' END`;
+      }
+      // PG/MSSQL ใช้การ CAST เป็น Numeric/Decimal แล้วแปลงเป็น Text
+      // CAST(ROUND(col, 2) as DECIMAL(18,2))
+    };
+
+    // จัดการ DateTime Update
+    const sqlDateTime = (dateField, timeField) => {
+      // Logic รวม Date+Time แล้ว Format
+      // เพื่อความง่ายและรองรับทุก DB: ใช้ Concat String เอา แล้วค่อย format (หรือส่งค่าดิบไปจัดการที่ APP ก็ได้)
+      // แต่เพื่อให้ตรงกับ format เดิม '%Y-%m-%d %H:%i:%s'
+      if (driver === 'pg' || driver === 'postgres' || driver === 'postgresql') return `TO_CHAR(CONCAT(${dateField}, ' ', ${timeField})::TIMESTAMP, 'YYYY-MM-DD HH24:MI:SS')`;
+      if (driver === 'mssql' || driver === 'sqlserver') return `FORMAT(CAST(CONCAT(${dateField}, ' ', ${timeField}) AS DATETIME), 'yyyy-MM-dd HH:mm:ss')`;
+      return `DATE_FORMAT(CONCAT(${dateField}, ' ', ${timeField}), '%Y-%m-%d %H:%i:%s')`;
+    };
+
+    let query = db('ovst as o')
+      .leftJoin('person as p', 'o.hn', 'p.patient_hn')
+      .leftJoin('vn_stat as vn', function () {
+        this.on('o.vn', '=', 'vn.vn')
+          .andOn('vn.hn', '=', 'p.patient_hn');
+      })
+      .leftJoin('ipt as i', 'i.vn', 'o.vn')
+      .leftJoin('opdscreen as s', function () {
+        this.on('o.vn', '=', 's.vn')
+          .andOn('o.hn', '=', 's.hn');
+      })
+      .leftJoin('pttype as p2', 'p2.pttype', 'vn.pttype')
+      .leftJoin('village as v', 'v.village_id', 'p.village_id')
+      .leftJoin('patient as pt', 'pt.hn', 'o.hn')
+      .leftJoin('ovst_seq as os', 'os.vn', 'o.vn')
+      .leftJoin('doctor', 'o.doctor', 'doctor.code')
+      .leftJoin('er_nursing_detail as er', 'er.vn', 'o.vn')
+      .leftJoin(`spclty`, 'o.spclty', 'spclty.spclty')
+      .leftJoin(`clinic`, 'o.cur_dep', 'clinic.clinic')
+      .leftJoin(`clinic as clinic2`, 'o.main_dep', 'clinic.clinic')
+      .leftJoin(`er_regist`, 'er_regist.vn', 'o.vn')
+      .leftJoin(`er_emergency_type`, `er_emergency_type.er_emergency_type`, `er_regist.er_emergency_type`)
+      .leftJoin(`accident_transport_type`, 'er.accident_transport_type_id', 'accident_transport_type.accident_transport_type_id')
+      .leftJoin('ovstost', 'ovstost.ovstost', 'o.ovstost');
+
+    if (Array.isArray(searchText)) {
+      query.whereRaw(`${targetCol} IN (${searchText.map(() => '?').join(',')})`, searchText);
+    } else {
+      query.whereRaw(`${targetCol} = ?`, [searchText]);
+    }
+    if (dateServ && targetCol !== 'o.vstdate') {
+      query.where('o.vstdate', dateServ);
+    }
+    return query.select([
+      db.raw('? as "HOSPCODE"', [hospCode]),
+      'p.cid as CID', 'p.pname as PRENAME', 'p.fname as FNAME', 'p.lname as LNAME',
+      'o.hn as HN', 'o.hn as PID', 'p.sex as SEX', 'p.birthdate as DOB',
+      'os.seq_id', 'o.vn', 'o.vn as SEQ', 'o.cur_dep as clinic_local_code',
+      'clinic.name as clinic_local_name', 'spclty.provis_code as clinic_code',
+      'spclty.name as clinic_name',
+      'o.main_dep as clinic_local_code2', 'clinic2.name as clinic_local_name2',
+      db.raw(`${sqlDate('o.vstdate')} as "DATE_SERV"`),
+      db.raw(`${sqlTime('o.vsttime')} as "TIME_SERV"`),
+      db.raw(`CASE WHEN v.village_moo <> '0' THEN '1' ELSE '2' END as "LOCATION"`),
+      db.raw(`CASE o.visit_type WHEN 'i' THEN '1' WHEN 'o' THEN '2' ELSE '1' END as "INTIME"`),
+      db.raw(`COALESCE(NULLIF(p2.pttype_std_code, ''), '9100') as "INSTYPE"`),
+      'o.hospmain as MAIN',
+      db.raw(`CASE o.pt_subtype WHEN '7' THEN '2' WHEN '9' THEN '3' WHEN '10' THEN '4' ELSE '1' END as "TYPEIN"`),
+      db.raw('COALESCE(o.rfrolct, i.rfrolct) as "REFEROUTHOSP"'),
+      db.raw('COALESCE(o.rfrocs, i.rfrocs) as "CAUSEOUT"'),
+      's.waist', 's.cc', 's.pe', 's.pmh as ph', 's.hpi as pi',
+      // Nurse Note: ใช้ CONCAT (PG/MSSQL/MySQL รองรับ) แต่ต้องระวัง NULL ทำให้ string หายในบาง DB
+      // ใช้ COALESCE ดัก NULL ไว้ก่อนเพื่อความปลอดภัย
+      db.raw(`CONCAT('CC:', COALESCE(s.cc,''), ' HPI:', COALESCE(s.hpi,''), ' PMH:', COALESCE(s.pmh,'')) as nurse_note`),
+      db.raw(`CASE WHEN o.pt_subtype IN ('0', '1') THEN '1' ELSE '2' END as "SERVPLACE"`),
+      db.raw(`${sqlNum('s.temperature', 1)} as "BTEMP"`),
+      db.raw(`${sqlNum('s.bps', 0)} as "SBP"`),
+      db.raw(`${sqlNum('s.bpd', 0)} as "DBP"`),
+      db.raw(`${sqlNum('s.pulse', 0)} as "PR"`),
+      db.raw(`${sqlNum('s.rr', 0)} as "RR"`),
+      's.o2sat', 's.bw as weight', 's.height', 's.bmi',
+      'er.gcs_e', 'er.gcs_v', 'er.gcs_m',
+      'er.pupil_l as pupil_left',
+      'er.pupil_r as pupil_right',
+      db.raw(`CASE 
+                    WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
+                    WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
+                    WHEN o.ovstost = '54' THEN '3' 
+                    WHEN o.ovstost = '52' THEN '4' 
+                    WHEN o.ovstost IN ('57', '58') THEN '7' 
+                    ELSE 'N' 
+                END as TYPEOUT`),
+      'o.ovstost as result_code_local',
+      'ovstost.export_code as type_out', 'o.doctor as dr',
+      'doctor.licenseno as provider',
+      db.raw(`${sqlNum('vn.inc01 + vn.inc12', 2)} as COST`),
+      db.raw(`${sqlNum('vn.item_money', 2)} as PRICE`),
+      db.raw(`${sqlNum('vn.paid_money', 2)} as PAYPRICE`),
+      db.raw(`${sqlNum('vn.rcpt_money', 2)} as ACTUALPAY`),
+      db.raw(`${sqlDateTime('o.vstdate', 'o.vsttime')} as D_UPDATE`),
+      'vn.hospsub as hsub',
+      'er.er_accident_type_id as cause',
+      'accident_transport_type.export_code as injt',
+      'er.accident_person_type_id as injp',
+      'er.accident_airway_type_id as airway',
+      'er.accident_alcohol_type_id as risk1',
+      'er.accident_drug_type_id as risk2',
+      'er.accident_belt_type_id as risk3',
+      'er.accident_helmet_type_id as risk4',
+      'er.accident_bleed_type_id as blood',
+      'er.accident_splint_type_id as splintc',
+      'er.accident_fluid_type_id as iv',
+      'er.accident_type_1 as br1',
+      'er.accident_type_2 as br2',
+      'er.accident_type_3 as tinj',
+      'er.accident_type_4 as ais1',
+      'er.accident_type_5 as ais2',
+      'er.accident_place_type_id as apoint',
+      'er.accident_place as apointname',
+      'er_regist.finish_time as disc_date_er',
+      'er_regist.leave_datetime as er_leave_datetime',
+      'er_emergency_type.export_code as cause_t'
+    ]);
+  }
+
+  async getService_old(db: Knex, columnName: string, searchText: any, dateServ: string | null = null, hospCode = hisHospcode) {
     // 1. Mapping Column Name (Sanitize input)
     const colMap = {
       'visitNo': 'os.vn',
@@ -2231,4 +2401,69 @@ export class HisHosxpv3Model {
       });
     }
   }
+
+  async opdVisitTime(db: Knex, visitNo: any) {
+    if (!Array.isArray(visitNo)) {
+      visitNo = [visitNo];
+    }
+
+    let opdVS = await db('opdscreen_bp')
+      .select('vn', 'screen_date', 'screen_time')
+      .whereIn('vn', visitNo)
+      .whereNotNull('screen_date')
+      .whereNotNull('screen_time')
+      .orderBy('vn');
+    opdVS = opdVS.map((row) => {
+      row.stage_code = 'SCR';
+      row.time_start = dayjs(row.screen_date).format('YYYY-MM-DD') + ' ' + row.screen_time;
+      row.time_end = null;
+      return row;
+    });
+
+    let pe = await db('ovst_doctor_sign')
+      .leftJoin('doctor as d', 'ovst_doctor_sign.doctor', 'd.code')
+      .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
+      .select('ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime as time_end',
+        'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code',
+        'provider_type.provider_type_name'
+      )
+      .whereIn('vn', visitNo)
+      .whereNotNull('ovst_doctor_sign.doctor')
+      .orderBy(['ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime']);
+    pe = pe.map((row) => {
+      const provider_type_code = row.provider_type_code || '';
+      row.reference_type = provider_type_code.startsWith('01') ? 'DR' :
+        provider_type_code.startsWith('02') ? 'DENT' :
+          provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+      row.stage_code = 'PE';
+      row.time_end = row.time_end ? dayjs(row.time_end).format('YYYY-MM-DD HH:mm:ss') : null;
+      row.reference_code = row.reference_code || row.cid;
+      return row;
+    });
+
+    let result = await db('ovst_service_time as v')
+      .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
+      .select('v.*', 'dep.department')
+      .whereIn('vn', visitNo)
+      .orderBy('service_end_datetime', 'desc');
+    let serviceTime = result.map((item: any) => {
+      return {
+        vn: item.vn,
+        stage_code: 'SERVICE',
+        clinic_code: item.depcode,
+        clinic_name: item.department,
+        time_start: item.service_begin_datetime,
+        time_end: item.service_end_datetime
+      }
+    });
+    let data = [...serviceTime, ...opdVS, ...pe];
+    data = data.map((row) => {
+      row.time_check = row.time_end || row.time_start || null;
+      return row;
+    })
+      .filter((row) => row.time_check !== null)
+      .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+    return data;
+  }
+
 }
