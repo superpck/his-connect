@@ -347,6 +347,7 @@ const sendingError = async (dataArray) => {
     dataArray = {
         ...dataArray, hospcode,
         client_detail: {
+            api: packageJson?.version + '-' + packageJson?.subVersion,
             his: process.env.HIS_PROVIDER || '',
             port: process.env.PORT || '',
             db: process.env.HIS_DB_CLIENT || '',
