@@ -88,7 +88,9 @@ const opdVisit = async (date: any) => {
         const rowBytes = Buffer.byteLength(JSON.stringify(visit), 'utf8');
         data.push({ ...visit, rowBytes });
       }
-      return await sendMoph(data);
+      const resultSent = await sendMoph(data);
+      console.log(resultSent);
+      return resultSent;
     }
     return true;
   } catch (error: any) {
@@ -121,8 +123,8 @@ const opdVisit = async (date: any) => {
     }
   }
 
-  async function sendMoph(data: any[]) {
-    if (!data || data.length === 0) return 0;
+  async function sendMoph(rows: any[]) {
+    if (!rows || rows.length === 0) return 0;
 
     try {
       token = await getNReferToken();
@@ -137,18 +139,23 @@ const opdVisit = async (date: any) => {
 
       // ตัดส่งที่ละ 100 rows
       let sentResult = [];
-      for (let i = 0; i < data.length; i += 100) {
-        const chunk = data.slice(i, i + 100);
+      const chunkSize = 200;
+      for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+
         const chunkGzip = await gzip({ data: chunk });
         const response = await axios.post(url, chunkGzip, { headers });
         sentResult.push(response.data);
+        console.log('sent opdTimeService to moph', i+1, chunk.length, response?.status, response?.data?.result?.rows?.slice(0,2));
       }
+      console.log('==> opdTimeService sent', rows.length, sentResult)
       return sentResult;
     } catch (error) {
       sendingError({
         route_name: 'opdTimeService', error_code: error.status || '500',
         error_message: error.message || ''
       });
+      console.error('==> sendMoph', error);
       console.error('==> sendMoph', error.status || '', error.message || error);
       return 0;
     }
