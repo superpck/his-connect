@@ -147,7 +147,7 @@ export default async function cronjob(fastify: FastifyInstance): Promise<void> {
       runJob('sendBedNo', sendBedNo, true);
 
       // *** for test only ******************
-      // opdTimeService();
+      opdTimeService();
       // runJob('mophCMI', () => mophCMI.processCMI(), true);
       // mophIot.processIoT();
       // mophAppointment.process('2026-02-08');
