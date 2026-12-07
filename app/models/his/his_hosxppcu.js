@@ -1243,5 +1243,8 @@ class HisHosxpPcuModel {
             .where(columnName, "=", searchNo)
             .limit(maxLimit);
     }
+    async opdVisitTime(db, visitNo) {
+        return [];
+    }
 }
 exports.HisHosxpPcuModel = HisHosxpPcuModel;

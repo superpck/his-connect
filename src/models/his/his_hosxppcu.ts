@@ -1375,4 +1375,9 @@ export class HisHosxpPcuModel {
             .where(columnName, "=", searchNo)
             .limit(maxLimit);
     }
+
+    async opdVisitTime(db: Knex, visitNo: any){
+        return [];
+    }
+
 }

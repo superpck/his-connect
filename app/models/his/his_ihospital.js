@@ -724,5 +724,8 @@ class HisIHospitalModel {
             return [...opdVisit, ...ipdVisit];
         }
     }
+    async opdVisitTime(db, visitNo) {
+        return [];
+    }
 }
 exports.HisIHospitalModel = HisIHospitalModel;

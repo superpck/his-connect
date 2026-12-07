@@ -22,7 +22,7 @@ exports.opdTimeService = opdTimeService;
 const opdVisit = async (date) => {
     try {
         const result = await hismodel_1.default.getService(db, 'date_serv', date);
-        console.log('Get opd time service', date, result.length);
+        console.log((0, dayjs_1.default)().format('HH:mm:ss'), 'Get opd time service', date, result.length);
         if (result && result.length > 0) {
             let rows = await (0, utils_1.toLowerColumnName)(result);
             rows = rows.sort((a, b) => (a.time_serv > b.time_serv ? 1 : -1));
@@ -63,7 +63,7 @@ const opdVisit = async (date) => {
                     clinic_code: row.clinic_local_code,
                     clinic_name: row.clinic_local_name || row.clinic_name || null,
                     clinic_code_standard: row.clinic_code || null,
-                    opd_clinic_type: row.opd_clinic_type || 'G',
+                    clinic_type: row.clinic_type || row.opd_clinic_type || 'G',
                     result_code: row?.type_out || row.typeout || null,
                     result_code_local: row.result_code_local || null,
                     opd_visit_timestamp, diagnosis_opd

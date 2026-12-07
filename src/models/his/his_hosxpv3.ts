@@ -2446,10 +2446,11 @@ export class HisHosxpv3Model {
   }
 
   async opdVisitTime(db: Knex, visitNo: any) {
-    if (!Array.isArray(visitNo)) {
-      visitNo = [visitNo];
+    if (!visitNo || !Array.isArray(visitNo)) {
+      return [];
     }
 
+    // ข้อมูลการส่งตรวจ -------------------------------------------------------------
     let opdVS = await db('opdscreen_bp')
       .select('vn', 'screen_date', 'screen_time')
       .whereIn('vn', visitNo)
@@ -2463,27 +2464,32 @@ export class HisHosxpv3Model {
       return row;
     });
 
-    let pe = await db('ovst_doctor_sign')
-      .leftJoin('doctor as d', 'ovst_doctor_sign.doctor', 'd.code')
+    // ข้อมูลการรักษาของแพทย์
+    let drTime = await db('ovst_service_time as s')
+      .leftJoin('doctor as d', 's.doctor', 'd.code')
       .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
-      .select('ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime as time_end',
+      .select('s.vn', 's.ovst_service_time_id', 's.doctor', 's.depcode',
+        's.service_begin_datetime as doctor_started_at',
+        's.service_end_datetime as doctor_finished_at',
         'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code',
         'provider_type.provider_type_name'
       )
-      .whereIn('vn', visitNo)
-      .whereNotNull('ovst_doctor_sign.doctor')
-      .orderBy(['ovst_doctor_sign.vn', 'ovst_doctor_sign.sign_datetime']);
-    pe = pe.map((row) => {
+      .whereIn('s.vn', visitNo)
+      .andWhere('s.ovst_service_time_type_code', 'OPD-DOCTOR')
+      .orderBy(['s.service_begin_datetime', 's.ovst_service_time_id']);
+    drTime = drTime.map((row) => {
+      row.stage_code = 'PE';
       const provider_type_code = row.provider_type_code || '';
       row.reference_type = provider_type_code.startsWith('01') ? 'DR' :
         provider_type_code.startsWith('02') ? 'DENT' :
           provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
-      row.stage_code = 'PE';
-      row.time_end = row.time_end ? dayjs(row.time_end).format('YYYY-MM-DD HH:mm:ss') : null;
-      row.reference_code = row.reference_code || row.cid;
+      row.time_start = row.doctor_started_at ? dayjs(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss') : null;
+      row.time_end = row.doctor_finished_at ? dayjs(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss') : null;
       return row;
     });
 
+
+    // Service Time ตารางรวม --------------------------------------------------
     let result = await db('ovst_service_time as v')
       .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
       .select('v.*', 'dep.department')
@@ -2499,7 +2505,148 @@ export class HisHosxpv3Model {
         time_end: item.service_end_datetime
       }
     });
-    let data = [...serviceTime, ...opdVS, ...pe];
+
+    // การจ่ายยา -------------------------------------------------------------
+    let rxWaitMinutes = await db('ovst as v')
+      .leftJoin('rx_stat as r', 'r.vn', 'v.vn')
+      .leftJoin(
+        db('ovst_service_time')
+          .select('vn')
+          .count('* as rx_entry_count')
+          .min('service_begin_datetime as rx_entry_at')
+          .whereIn('vn', visitNo)
+          .andWhere('ovst_service_time_type_code', 'OPD-RX-ENTRY')
+          .groupBy('vn')
+          .as('q'),
+        'q.vn',
+        'v.vn'
+      )
+      .select(
+        'v.vn',
+        'q.rx_entry_count',
+        db.raw('CASE WHEN q.rx_entry_count = 1 THEN q.rx_entry_at END AS rx_entry_at'),
+        'r.review_start_datetime as review_start_at',
+        'r.dispense_datetime as dispense_at',
+        db.raw(`CASE
+                 WHEN q.rx_entry_count = 1
+                  AND r.dispense_datetime >= q.rx_entry_at
+                 THEN ROUND(
+                     TIMESTAMPDIFF(SECOND, q.rx_entry_at, r.dispense_datetime) / 60.0,
+                     2
+                 )
+               END AS rx_wait_minutes`)
+      )
+      .whereIn('v.vn', visitNo);
+    let drugTime = rxWaitMinutes.map(row => ({
+      vn: row.vn,
+      stage_code: 'DRUG',
+      order_time: row?.rx_entry_at || null,
+      time_start: row?.review_start_at || row?.rx_entry_at,
+      time_end: row.dispense_at,
+      rx_wait_minutes: row.rx_wait_minutes
+    }));
+
+    // x-ray, lab -------------------------------------------------------------
+    let investRsult = await db('lab_head')
+      .select(
+        'vn',
+        db.raw(`? AS service_type`, ['LAB']),
+        'lab_order_number AS source_id',
+        db.raw(`TIMESTAMP(order_date, order_time) AS requested_at`),
+        db.raw(`TIMESTAMP(receive_date, receive_time) AS accepted_at`),
+        db.raw(`NULL AS performed_at`),
+        db.raw(`TIMESTAMP(report_date, report_time) AS reported_at`)
+      )
+      .whereIn('vn', visitNo)
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['XRAY']),
+          'xn AS source_id',
+          db.raw(`TIMESTAMP(request_date, request_time) AS requested_at`),
+          db.raw(`TIMESTAMP(accept_date, accept_time) AS accepted_at`),
+          db.raw(`TIMESTAMP(examined_date, examined_time) AS performed_at`),
+          db.raw(`TIMESTAMP(report_date, report_time) AS reported_at`)
+        )
+          .from('xray_report')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['XRAY']),
+          'ekg_request_id AS source_id',
+          db.raw(`TIMESTAMP(ekg_request_date, ekg_request_time) AS requested_at`),
+          db.raw(`NULL AS accepted_at`),
+          db.raw(`NULL AS performed_at`),
+          db.raw(`TIMESTAMP(ekg_report_date, ekg_report_time) AS reported_at`)
+        )
+          .from('ekg_request')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['CONS']),
+          'consult_id AS source_id',
+          db.raw(`TIMESTAMP(consult_date, consult_time) AS requested_at`),
+          db.raw(`NULL AS accepted_at`),
+          db.raw(`NULL AS performed_at`),
+          db.raw(`TIMESTAMP(reply_date, reply_time) AS reported_at`)
+        )
+          .from('doctor_consult')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['CONS']),
+          'refer_consult_id AS source_id',
+          db.raw(`ask_datetime AS requested_at`),
+          db.raw(`NULL AS accepted_at`),
+          db.raw(`NULL AS performed_at`),
+          db.raw(`answer_datetime AS reported_at`)
+        )
+          .from('refer_consult')
+          .whereIn('vn', visitNo);
+      });
+    const investTime = investRsult.map((row) => {
+      row.time_start = row.requested_at || row.performed_at || row.reported_at || null;
+      row.time_end = row.reported_at || null;
+      row.time_check = row.time_end || row.time_start || null;
+      return row;
+    })
+
+    // billing / cash -------------------------------------------------------------
+    let cashResult = await db('rcpt_print as r')
+      .leftJoin('rcpt_abort as a', 'a.rcpno', 'r.rcpno')
+      .select(
+        'r.vn',
+        'r.finance_number',
+        'r.rcpno',
+        db.raw(`COALESCE(r.bill_date_time, TIMESTAMP(r.bill_date, r.bill_time)) AS receipt_issued_at`),
+        'r.last_print_datetime',
+        'r.print_count',
+        'r.finance_pay_type_id',
+        'r.cash_amount',
+        'r.qr_amount',
+        'r.credit_card_amount',
+        'r.status',
+        'r.cancel_of_finance_number',
+        db.raw(`(a.rcpno IS NOT NULL) AS has_abort_record`)
+      )
+      .whereIn('r.vn', visitNo)
+      .orderBy(['receipt_issued_at', 'r.finance_number']);
+    let billingData = cashResult.map((row) => {
+      row.service_type = 'CASH';
+      row.time_start = row.receipt_issued_at || null;
+      row.time_end = row.receipt_issued_at || null;
+      return row;
+    });
+
+
+    // รวมข้อมูลทั้งหมด -------------------------------------------------------------
+    let data = [...serviceTime, ...opdVS, ...drTime, ...drugTime, ...investTime, ...billingData];
     data = data.map((row) => {
       row.time_check = row.time_end || row.time_start || null;
       return row;
@@ -2508,5 +2655,4 @@ export class HisHosxpv3Model {
       .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
     return data;
   }
-
 }
