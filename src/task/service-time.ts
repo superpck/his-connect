@@ -20,7 +20,7 @@ export const opdTimeService = async (date: any = null) => {
 const opdVisit = async (date: any) => {
   try {
     const result = await hisModel.getService(db, 'date_serv', date);
-    console.log('Get opd time service', date, result.length)
+    console.log(dayjs().format('HH:mm:ss'), 'Get opd time service', date, result.length)
 
     if (result && result.length > 0) {
       // convert column names to lower case
@@ -80,7 +80,7 @@ const opdVisit = async (date: any) => {
           clinic_code: row.clinic_local_code,
           clinic_name: row.clinic_local_name || row.clinic_name || null,
           clinic_code_standard: row.clinic_code || null,
-          opd_clinic_type: row.opd_clinic_type || 'G',
+          clinic_type: row.clinic_type || row.opd_clinic_type || 'G',
           result_code: row?.type_out || row.typeout || null,
           result_code_local: row.result_code_local || null,
           opd_visit_timestamp, diagnosis_opd

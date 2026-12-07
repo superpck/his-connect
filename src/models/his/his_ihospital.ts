@@ -996,4 +996,8 @@ export class HisIHospitalModel {
       return [...opdVisit, ...ipdVisit];
     }
   }
+
+  async opdVisitTime(db: Knex, visitNo: any) {
+    return [];
+  }
 }
