@@ -130,7 +130,7 @@ const opdVisit = async (date) => {
                 const chunkGzip = await (0, utils_1.gzip)({ data: chunk });
                 const response = await axios_1.default.post(url, chunkGzip, { headers });
                 sentResult.push(response.data);
-                console.log('sent opdTimeService to moph', `${i + 1}.${chunk.length} rows size:${(JSON.stringify(chunk).length / 1024).toFixed(3)}KiB compressed:${(chunkGzip.length / 1024).toFixed(3)}KiB response:`, response?.status, response?.data?.result?.rows?.slice(0, 2));
+                console.log('sent opdTimeService to moph', `start:${i + 1}: ${chunk.length} rows size:${(JSON.stringify(chunk).length / 1024).toFixed(2)}KiB compressed:${(chunkGzip.length / 1024).toFixed(2)}KiB response:`, response?.status, response?.data?.result?.rows?.slice(0, 2));
             }
             return sentResult;
         }
