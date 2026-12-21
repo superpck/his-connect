@@ -18,7 +18,7 @@ const pm2Cache = {
     lastUpdate: 0,
     ttl: 30000
 };
-function getPM2Processes() {
+function getPM2ProcessesOld() {
     const now = Date.now();
     if (now - pm2Cache.lastUpdate < pm2Cache.ttl && pm2Cache.processes.length > 0) {
         return pm2Cache.processes;
@@ -26,6 +26,31 @@ function getPM2Processes() {
     try {
         const output = (0, child_process_1.execSync)('pm2 jlist', { encoding: 'utf8' });
         pm2Cache.processes = JSON.parse(output);
+        pm2Cache.lastUpdate = now;
+        return pm2Cache.processes;
+    }
+    catch (error) {
+        console.error(`${(0, helpers_1.getTimestamp)()} ❌ Failed to get PM2 list:`, error.message);
+        return null;
+    }
+}
+function getPM2Processes() {
+    const now = Date.now();
+    if (now - pm2Cache.lastUpdate < pm2Cache.ttl && pm2Cache.processes.length > 0) {
+        return pm2Cache.processes;
+    }
+    try {
+        const output = (0, child_process_1.execSync)('pm2 jlist', {
+            encoding: 'utf8',
+            env: { ...process.env, NODE_NO_WARNINGS: '1' },
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
+        const start = output.indexOf('[');
+        const end = output.lastIndexOf(']');
+        if (start === -1 || end === -1 || end < start) {
+            throw new Error(`Invalid JSON boundaries in output: ${output.slice(0, 100)}`);
+        }
+        pm2Cache.processes = JSON.parse(output.slice(start, end + 1));
         pm2Cache.lastUpdate = now;
         return pm2Cache.processes;
     }
