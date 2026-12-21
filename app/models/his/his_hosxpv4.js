@@ -596,7 +596,7 @@ class HisHosxpv4Model {
             'er_emergency_type.export_code as cause_t'
         ]);
     }
-    async getDiagnosisOpd(db, visitNo, hospCode = hisHospcode) {
+    async getDiagnosisOpd1(db, visitNo, hospCode = hisHospcode) {
         if (!visitNo) {
             throw new Error('Invalid visit number');
         }
@@ -614,6 +614,34 @@ class HisHosxpv4Model {
             query.where('o.vn', visitNo);
         }
         const result = await query.select(db.raw('? as HOSPCODE', [hisHospcode]), db.raw('pt.cid as CID'), db.raw('o.hn as PID'), db.raw('o.hn'), db.raw('q.seq_id'), db.raw('q.vn as SEQ'), db.raw('q.vn as VN'), db.raw('o.vstdate as DATE_SERV'), db.raw(`CASE WHEN odx.diagtype IS NULL THEN '' ELSE odx.diagtype END as DIAGTYPE`), db.raw('odx.icd10 as DIAGCODE'), db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END as CLINIC`), db.raw('d.CODE as PROVIDER'), db.raw('q.update_datetime as D_UPDATE')).whereRaw(`odx.icd10 REGEXP '[A-Z]'`);
+        return result;
+    }
+    async getDiagnosisOpd(db, visitNo, hospCode = hisHospcode) {
+        if (!visitNo) {
+            throw new Error('Invalid visit number');
+        }
+        const clientName = String(db.client.config.client || '').toLowerCase();
+        const isPg = ['pg', 'postgresql', 'pgnative'].includes(clientName);
+        let query = db('ovst as o')
+            .leftJoin('ovst_seq as q', 'q.vn', 'o.vn')
+            .leftJoin('ovstdiag as odx', 'odx.vn', 'o.vn')
+            .leftJoin('patient as pt', 'pt.hn', 'o.hn')
+            .leftJoin('person as p', 'p.patient_hn', 'pt.hn')
+            .leftJoin('spclty as s', 's.spclty', 'o.spclty')
+            .leftJoin('doctor as d', 'd.code', 'o.doctor');
+        if (Array.isArray(visitNo)) {
+            query.whereIn('o.vn', visitNo);
+        }
+        else {
+            query.where('o.vn', visitNo);
+        }
+        if (isPg) {
+            query.whereRaw(`odx.icd10 ~ ?`, ['[A-Z]']);
+        }
+        else {
+            query.whereRaw(`odx.icd10 REGEXP ?`, ['[A-Z]']);
+        }
+        const result = await query.select(db.raw(`? as "HOSPCODE"`, [hospCode]), db.raw(`pt.cid as "CID"`), db.raw(`o.hn as "PID"`), 'o.hn', 'q.seq_id', db.raw(`q.vn as "SEQ"`), db.raw(`q.vn as "VN"`), db.raw(`o.vstdate as "DATE_SERV"`), db.raw(`CASE WHEN odx.diagtype IS NULL THEN '' ELSE odx.diagtype END as "DIAGTYPE"`), db.raw(`odx.icd10 as "DIAGCODE"`), db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END as "CLINIC"`), db.raw(`d.code as "PROVIDER"`), db.raw(`q.update_datetime as "D_UPDATE"`));
         return result;
     }
     async getDiagnosisOpdAccident(db, dateStart, dateEnd, hospCode = hisHospcode) {
