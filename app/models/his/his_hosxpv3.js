@@ -1905,7 +1905,7 @@ class HisHosxpv3Model {
             });
         }
     }
-    async opdVisitTime(db, visitNo) {
+    async opdVisitTime_old(db, visitNo) {
         if (!visitNo || !Array.isArray(visitNo)) {
             return [];
         }
@@ -2021,6 +2021,71 @@ class HisHosxpv3Model {
             return row;
         });
         let data = [...serviceTime, ...opdVS, ...drTime, ...drugTime, ...investTime, ...billingData];
+        data = data.map((row) => {
+            row.time_check = row.time_end || row.time_start || null;
+            return row;
+        })
+            .filter((row) => row.time_check !== null)
+            .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+        return data;
+    }
+    async opdVisitTime(db, visitNo) {
+        let rows = await db('ovst as o')
+            .leftJoin('service_time as st', 'st.vn', 'o.vn')
+            .select('st.*')
+            .whereIn('o.vn', visitNo)
+            .orderBy('st.vn');
+        let data = [];
+        for (let row of rows) {
+            let visit_date = (0, dayjs_1.default)(row.vstdate).format('YYYY-MM-DD');
+            data.push({
+                vn: row.vn,
+                stage_code: 'MRA',
+                time_start: visit_date + ' ' + (row?.service1 || row?.service2 || row?.service3),
+                time_end: null
+            });
+            if (row?.service4) {
+                data.push({
+                    vn: row.vn,
+                    stage_code: 'SCR',
+                    time_start: visit_date + ' ' + row.service4,
+                    time_end: row.service11 ? (visit_date + ' ' + row.service11) : null
+                });
+            }
+            if (row?.service5) {
+                data.push({
+                    vn: row.vn,
+                    stage_code: 'PE',
+                    time_start: visit_date + ' ' + row.service5,
+                    time_end: row.service12 ? (visit_date + ' ' + row.service12) : null
+                });
+            }
+            if (row?.service6 || row?.service12) {
+                data.push({
+                    vn: row.vn,
+                    stage_code: 'DRUG',
+                    time_start: visit_date + ' ' + (row.service6 || row.service12),
+                    time_end: row.service16 ? (visit_date + ' ' + row.service16) : null
+                });
+            }
+            if (row?.service13) {
+                data.push({
+                    vn: row.vn,
+                    stage_code: 'LAB',
+                    time_start: visit_date + ' ' + row.service13,
+                    time_end: row.service14 ? (visit_date + ' ' + row.service14) : null
+                });
+            }
+            ;
+            if (row?.service7) {
+                data.push({
+                    vn: row.vn,
+                    stage_code: 'CASH',
+                    time_start: visit_date + ' ' + row.service7,
+                    time_end: null
+                });
+            }
+        }
         data = data.map((row) => {
             row.time_check = row.time_end || row.time_start || null;
             return row;

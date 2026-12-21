@@ -74,7 +74,8 @@ const opdVisit = async (date) => {
                     clinic_type: row.clinic_type || row.opd_clinic_type || 'G',
                     result_code: row?.type_out || row.typeout || null,
                     result_code_local: row.result_code_local || null,
-                    opd_visit_timestamp, diagnosis_opd
+                    opd_visit_timestamp, diagnosis_opd,
+                    data_source: 'HIS Connect',
                 };
                 const rowBytes = Buffer.byteLength(JSON.stringify(visit), 'utf8');
                 data.push({ ...visit, rowBytes });
