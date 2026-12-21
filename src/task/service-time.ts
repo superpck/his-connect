@@ -77,6 +77,8 @@ const opdVisit = async (date: any) => {
           time_regis: dayjs(row.date_serv + ' ' + row.time_serv).format('YYYY-MM-DD HH:mm:ss'),
           time_finished: row.time_finished,
           service_type: row.typein,
+          triage_level: row.triage_level || row.emergency || row.triage || null,
+          clinic: row?.clinic_code || row?.clinic || null,
           clinic_code: row.clinic_local_code,
           clinic_name: row.clinic_local_name || row.clinic_name || null,
           clinic_code_standard: row.clinic_code || null,

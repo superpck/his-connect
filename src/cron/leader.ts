@@ -39,7 +39,7 @@ const pm2Cache = {
  * Returns `null` (not `[]`) when discovery fails, so callers can distinguish
  * "PM2 has no processes" from "we couldn't ask PM2" and fail closed accordingly.
  */
-function getPM2Processes(): PM2Process[] | null {
+function getPM2ProcessesOld(): PM2Process[] | null {
   const now = Date.now();
   if (now - pm2Cache.lastUpdate < pm2Cache.ttl && pm2Cache.processes.length > 0) {
     return pm2Cache.processes;
@@ -55,6 +55,40 @@ function getPM2Processes(): PM2Process[] | null {
     return null;
   }
 }
+function getPM2Processes(): PM2Process[] | null {
+  const now = Date.now();
+  if (now - pm2Cache.lastUpdate < pm2Cache.ttl && pm2Cache.processes.length > 0) {
+    return pm2Cache.processes;
+  }
+
+  try {
+    const output = execSync('pm2 jlist', {
+      encoding: 'utf8',
+      env: { ...process.env, NODE_NO_WARNINGS: '1' },
+      stdio: ['ignore', 'pipe', 'ignore']
+    });
+
+    // ข้ามข้อความขึ้นต้นอย่าง [PM2] ไปหาจุดเริ่มของ JSON Array จริงๆ
+    const trimmed = output.trim();
+    if (trimmed.endsWith('[]')) {
+      pm2Cache.processes = [];
+    } else {
+      const start = trimmed.indexOf('[{');
+      const end = trimmed.lastIndexOf(']');
+      if (start === -1 || end === -1 || end < start) {
+        throw new Error(`Invalid JSON output: ${trimmed.slice(0, 120)}`);
+      }
+      pm2Cache.processes = JSON.parse(trimmed.slice(start, end + 1));
+    }
+
+    pm2Cache.lastUpdate = now;
+    return pm2Cache.processes;
+  } catch (error: any) {
+    console.error(`${getTimestamp()} ❌ Failed to get PM2 list:`, error.message);
+    return null;
+  }
+}
+
 
 /**
  * Update the process state information.

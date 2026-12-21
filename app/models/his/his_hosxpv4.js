@@ -555,6 +555,7 @@ class HisHosxpv4Model {
             'er.gcs_e', 'er.gcs_v', 'er.gcs_m',
             'er.pupil_l as pupil_left',
             'er.pupil_r as pupil_right',
+            'er_regist.er_emergency_level_id as triage_level',
             db.raw(`CASE 
                   WHEN (o.ovstost >= '01' AND o.ovstost <= '14') THEN '2' 
                   WHEN o.ovstost IN ('98', '99', '61', '62', '63', '00') THEN '1' 
@@ -595,7 +596,7 @@ class HisHosxpv4Model {
             'er_emergency_type.export_code as cause_t'
         ]);
     }
-    async getDiagnosisOpd(db, visitNo, hospCode = hisHospcode) {
+    async getDiagnosisOpd1(db, visitNo, hospCode = hisHospcode) {
         if (!visitNo) {
             throw new Error('Invalid visit number');
         }
@@ -613,6 +614,34 @@ class HisHosxpv4Model {
             query.where('o.vn', visitNo);
         }
         const result = await query.select(db.raw('? as HOSPCODE', [hisHospcode]), db.raw('pt.cid as CID'), db.raw('o.hn as PID'), db.raw('o.hn'), db.raw('q.seq_id'), db.raw('q.vn as SEQ'), db.raw('q.vn as VN'), db.raw('o.vstdate as DATE_SERV'), db.raw(`CASE WHEN odx.diagtype IS NULL THEN '' ELSE odx.diagtype END as DIAGTYPE`), db.raw('odx.icd10 as DIAGCODE'), db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END as CLINIC`), db.raw('d.CODE as PROVIDER'), db.raw('q.update_datetime as D_UPDATE')).whereRaw(`odx.icd10 REGEXP '[A-Z]'`);
+        return result;
+    }
+    async getDiagnosisOpd(db, visitNo, hospCode = hisHospcode) {
+        if (!visitNo) {
+            throw new Error('Invalid visit number');
+        }
+        const clientName = String(db.client.config.client || '').toLowerCase();
+        const isPg = ['pg', 'postgresql', 'pgnative'].includes(clientName);
+        let query = db('ovst as o')
+            .leftJoin('ovst_seq as q', 'q.vn', 'o.vn')
+            .leftJoin('ovstdiag as odx', 'odx.vn', 'o.vn')
+            .leftJoin('patient as pt', 'pt.hn', 'o.hn')
+            .leftJoin('person as p', 'p.patient_hn', 'pt.hn')
+            .leftJoin('spclty as s', 's.spclty', 'o.spclty')
+            .leftJoin('doctor as d', 'd.code', 'o.doctor');
+        if (Array.isArray(visitNo)) {
+            query.whereIn('o.vn', visitNo);
+        }
+        else {
+            query.where('o.vn', visitNo);
+        }
+        if (isPg) {
+            query.whereRaw(`odx.icd10 ~ ?`, ['[A-Z]']);
+        }
+        else {
+            query.whereRaw(`odx.icd10 REGEXP ?`, ['[A-Z]']);
+        }
+        const result = await query.select(db.raw(`? as "HOSPCODE"`, [hospCode]), db.raw(`pt.cid as "CID"`), db.raw(`o.hn as "PID"`), 'o.hn', 'q.seq_id', db.raw(`q.vn as "SEQ"`), db.raw(`q.vn as "VN"`), db.raw(`o.vstdate as "DATE_SERV"`), db.raw(`CASE WHEN odx.diagtype IS NULL THEN '' ELSE odx.diagtype END as "DIAGTYPE"`), db.raw(`odx.icd10 as "DIAGCODE"`), db.raw(`CASE WHEN s.provis_code IS NULL THEN '' ELSE s.provis_code END as "CLINIC"`), db.raw(`d.code as "PROVIDER"`), db.raw(`q.update_datetime as "D_UPDATE"`));
         return result;
     }
     async getDiagnosisOpdAccident(db, dateStart, dateEnd, hospCode = hisHospcode) {
@@ -1861,7 +1890,7 @@ class HisHosxpv4Model {
             throw error;
         }
     }
-    async opdVisitTime(db, visitNo) {
+    async opdVisitTime1(db, visitNo) {
         if (!visitNo || !Array.isArray(visitNo)) {
             return [];
         }
@@ -1980,6 +2009,157 @@ class HisHosxpv4Model {
         data = data.map((row) => {
             row.time_check = row.time_end || row.time_start || null;
             return row;
+        })
+            .filter((row) => row.time_check !== null)
+            .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+        return data;
+    }
+    async opdVisitTime(db, visitNo) {
+        if (!visitNo || !Array.isArray(visitNo) || visitNo.length === 0) {
+            return [];
+        }
+        const clientName = String(db.client.config.client || '').toLowerCase();
+        const isPg = ['pg', 'postgresql', 'pgnative'].includes(clientName);
+        const combineDateTimeSql = (dateCol, timeCol) => {
+            if (isPg) {
+                return `CASE WHEN ${dateCol} IS NOT NULL AND ${timeCol} IS NOT NULL THEN (${dateCol}::date + ${timeCol}::time) ELSE NULL END`;
+            }
+            return `TIMESTAMP(${dateCol}, ${timeCol})`;
+        };
+        const nullTimestampSql = isPg ? `CAST(NULL AS TIMESTAMP)` : `NULL`;
+        const castStringSql = (col) => {
+            return isPg ? `CAST(${col} AS TEXT)` : `CAST(${col} AS CHAR)`;
+        };
+        let opdVS = await db('opdscreen_bp')
+            .select('vn', 'screen_date', 'screen_time')
+            .whereIn('vn', visitNo)
+            .whereNotNull('screen_date')
+            .whereNotNull('screen_time')
+            .orderBy('vn');
+        opdVS = opdVS.map((row) => ({
+            ...row,
+            stage_code: 'SCR',
+            time_start: `${(0, dayjs_1.default)(row.screen_date).format('YYYY-MM-DD')} ${row.screen_time}`,
+            time_end: null,
+        }));
+        let drTime = await db('ovst_service_time as s')
+            .leftJoin('doctor as d', 's.doctor', 'd.code')
+            .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
+            .select('s.vn', 's.ovst_service_time_id', 's.doctor', 's.depcode', 's.service_begin_datetime as doctor_started_at', 's.service_end_datetime as doctor_finished_at', 'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code', 'provider_type.provider_type_name')
+            .whereIn('s.vn', visitNo)
+            .andWhere('s.ovst_service_time_type_code', 'OPD-DOCTOR')
+            .orderBy(['s.service_begin_datetime', 's.ovst_service_time_id']);
+        drTime = drTime.map((row) => {
+            const provider_type_code = row.provider_type_code || '';
+            const reference_type = provider_type_code.startsWith('01')
+                ? 'DR'
+                : provider_type_code.startsWith('02')
+                    ? 'DENT'
+                    : provider_type_code.startsWith('03')
+                        ? 'NURSE'
+                        : 'LIC';
+            return {
+                ...row,
+                stage_code: 'PE',
+                reference_type,
+                time_start: row.doctor_started_at
+                    ? (0, dayjs_1.default)(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss')
+                    : null,
+                time_end: row.doctor_finished_at
+                    ? (0, dayjs_1.default)(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss')
+                    : null,
+            };
+        });
+        let result = await db('ovst_service_time as v')
+            .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
+            .select('v.*', 'dep.department')
+            .whereIn('v.vn', visitNo)
+            .orderBy('v.service_end_datetime', 'desc');
+        let serviceTime = result.map((item) => ({
+            vn: item.vn,
+            stage_code: 'SERVICE',
+            clinic_code: item.depcode,
+            clinic_name: item.department,
+            time_start: item.service_begin_datetime,
+            time_end: item.service_end_datetime,
+        }));
+        let rxWaitMinutes = await db('ovst as v')
+            .leftJoin('rx_stat as r', 'r.vn', 'v.vn')
+            .leftJoin(db('ovst_service_time')
+            .select('vn')
+            .count('* as rx_entry_count')
+            .min('service_begin_datetime as rx_entry_at')
+            .whereIn('vn', visitNo)
+            .andWhere('ovst_service_time_type_code', 'OPD-RX-ENTRY')
+            .groupBy('vn')
+            .as('q'), 'q.vn', 'v.vn')
+            .select('v.vn', 'q.rx_entry_count', db.raw('CASE WHEN q.rx_entry_count = 1 THEN q.rx_entry_at ELSE NULL END AS rx_entry_at'), 'r.review_start_datetime as review_start_at', 'r.dispense_datetime as dispense_at')
+            .whereIn('v.vn', visitNo);
+        let drugTime = rxWaitMinutes.map((row) => {
+            const count = Number(row.rx_entry_count || 0);
+            let waitMin = null;
+            if (count === 1 && row.rx_entry_at && row.dispense_at) {
+                const diffSec = (0, dayjs_1.default)(row.dispense_at).diff((0, dayjs_1.default)(row.rx_entry_at), 'second');
+                if (diffSec >= 0) {
+                    waitMin = Math.round((diffSec / 60) * 100) / 100;
+                }
+            }
+            return {
+                vn: row.vn,
+                stage_code: 'DRUG',
+                order_time: row?.rx_entry_at || null,
+                time_start: row?.review_start_at || row?.rx_entry_at || null,
+                time_end: row.dispense_at || null,
+                rx_wait_minutes: waitMin,
+            };
+        });
+        let investResult = await db('lab_head')
+            .select('vn', db.raw(`? AS service_type`, ['LAB']), db.raw(`${castStringSql('lab_order_number')} AS source_id`), db.raw(`${combineDateTimeSql('order_date', 'order_time')} AS requested_at`), db.raw(`${combineDateTimeSql('receive_date', 'receive_time')} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
+            .whereIn('vn', visitNo)
+            .unionAll(function () {
+            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`${castStringSql('xn')} AS source_id`), db.raw(`${combineDateTimeSql('request_date', 'request_time')} AS requested_at`), db.raw(`${combineDateTimeSql('accept_date', 'accept_time')} AS accepted_at`), db.raw(`${combineDateTimeSql('examined_date', 'examined_time')} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
+                .from('xray_report')
+                .whereIn('vn', visitNo);
+        })
+            .unionAll(function () {
+            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`${castStringSql('ekg_request_id')} AS source_id`), db.raw(`${combineDateTimeSql('ekg_request_date', 'ekg_request_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('ekg_report_date', 'ekg_report_time')} AS reported_at`))
+                .from('ekg_request')
+                .whereIn('vn', visitNo);
+        })
+            .unionAll(function () {
+            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`${castStringSql('consult_id')} AS source_id`), db.raw(`${combineDateTimeSql('consult_date', 'consult_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('reply_date', 'reply_time')} AS reported_at`))
+                .from('doctor_consult')
+                .whereIn('vn', visitNo);
+        })
+            .unionAll(function () {
+            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`${castStringSql('refer_consult_id')} AS source_id`), db.raw(`ask_datetime AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`answer_datetime AS reported_at`))
+                .from('refer_consult')
+                .whereIn('vn', visitNo);
+        });
+        const investTime = investResult.map((row) => ({
+            ...row,
+            time_start: row.requested_at || row.performed_at || row.reported_at || null,
+            time_end: row.reported_at || null,
+        }));
+        let cashResult = await db('rcpt_print as r')
+            .leftJoin('rcpt_abort as a', 'a.rcpno', 'r.rcpno')
+            .select('r.vn', 'r.finance_number', 'r.rcpno', db.raw(`COALESCE(r.bill_date_time, ${combineDateTimeSql('r.bill_date', 'r.bill_time')}) AS receipt_issued_at`), 'r.last_print_datetime', 'r.print_count', 'r.finance_pay_type_id', 'r.cash_amount', 'r.qr_amount', 'r.credit_card_amount', 'r.status', 'r.cancel_of_finance_number', db.raw(`(a.rcpno IS NOT NULL) AS has_abort_record`))
+            .whereIn('r.vn', visitNo)
+            .orderBy(['receipt_issued_at', 'r.finance_number']);
+        let billingData = cashResult.map((row) => ({
+            ...row,
+            service_type: 'CASH',
+            has_abort_record: Boolean(row.has_abort_record),
+            time_start: row.receipt_issued_at || null,
+            time_end: row.receipt_issued_at || null,
+        }));
+        let data = [...serviceTime, ...opdVS, ...drTime, ...drugTime, ...investTime, ...billingData]
+            .map((row) => {
+            const rawCheck = row.time_end || row.time_start || null;
+            return {
+                ...row,
+                time_check: rawCheck ? (0, dayjs_1.default)(rawCheck).format('YYYY-MM-DD HH:mm:ss') : null,
+            };
         })
             .filter((row) => row.time_check !== null)
             .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));

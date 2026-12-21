@@ -253,7 +253,8 @@ export class HisIHospitalModel {
       db.raw('concat(visit.date, " " , visit.time) as d_update'));
 
     // console.log(query.orderBy('visit.date', 'desc').toString());
-    return await query.orderBy('visit.date', 'desc');
+    const result = await query.orderBy('visit.date', 'desc');
+    return result;
   }
 
   getDiagnosisOpd(db: Knex, visitno: string, hospCode = hisHospcode) {
