@@ -45,12 +45,18 @@ function getPM2Processes() {
             env: { ...process.env, NODE_NO_WARNINGS: '1' },
             stdio: ['ignore', 'pipe', 'ignore']
         });
-        const start = output.indexOf('[');
-        const end = output.lastIndexOf(']');
-        if (start === -1 || end === -1 || end < start) {
-            throw new Error(`Invalid JSON boundaries in output: ${output.slice(0, 100)}`);
+        const trimmed = output.trim();
+        if (trimmed.endsWith('[]')) {
+            pm2Cache.processes = [];
         }
-        pm2Cache.processes = JSON.parse(output.slice(start, end + 1));
+        else {
+            const start = trimmed.indexOf('[{');
+            const end = trimmed.lastIndexOf(']');
+            if (start === -1 || end === -1 || end < start) {
+                throw new Error(`Invalid JSON output: ${trimmed.slice(0, 120)}`);
+            }
+            pm2Cache.processes = JSON.parse(trimmed.slice(start, end + 1));
+        }
         pm2Cache.lastUpdate = now;
         return pm2Cache.processes;
     }
