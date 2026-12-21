@@ -150,7 +150,7 @@ const opdVisit = async (date: any) => {
         sentResult.push(response.data);
         console.log('sent opdTimeService to moph', i+1, chunk.length, response?.status, response?.data?.result?.rows?.slice(0,2));
       }
-      console.log('==> opdTimeService sent', rows.length, sentResult)
+      // console.log('==> opdTimeService sent', rows.length, sentResult)
       return sentResult;
     } catch (error) {
       sendingError({
