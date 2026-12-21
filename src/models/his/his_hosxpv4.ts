@@ -935,7 +935,7 @@ export class HisHosxpv4Model {
     ).whereRaw(`odx.icd10 REGEXP '[A-Z]'`);
     return result;
   }
-    async getDiagnosisOpd(db: Knex, visitNo: any, hospCode = hisHospcode) {
+  async getDiagnosisOpd(db: Knex, visitNo: any, hospCode = hisHospcode) {
     if (!visitNo) {
       throw new Error('Invalid visit number');
     }
