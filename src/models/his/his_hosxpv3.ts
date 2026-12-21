@@ -2446,7 +2446,7 @@ export class HisHosxpv3Model {
     }
   }
 
-  async opdVisitTime(db: Knex, visitNo: any) {
+  async opdVisitTime_old(db: Knex, visitNo: any) {
     if (!visitNo || !Array.isArray(visitNo)) {
       return [];
     }
@@ -2655,5 +2655,223 @@ export class HisHosxpv3Model {
       .filter((row) => row.time_check !== null)
       .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
     return data;
+  }
+  async opdVisitTime(db: Knex, visitNo: any) {
+    if (!visitNo || !Array.isArray(visitNo) || visitNo.length === 0) {
+      return [];
+    }
+
+    // 1) SERVICE : เข้า-ออกแต่ละห้อง (ptdepart)
+    const serviceQuery = db('ptdepart as p')
+      .join('vn_list as vl', 'vl.vn', 'p.vn')
+      .leftJoin('kskdepartment as dep', 'dep.depcode', 'p.depcode')
+      .select(
+        'p.vn',
+        db.raw(`'SERVICE' AS stage_code`),
+        'p.outdepcode AS ref_id',
+        'p.depcode AS clinic_code',
+        'dep.department AS clinic_name',
+        db.raw(`NULL AS doctor`),
+        db.raw(`NULL AS reference_type`),
+        db.raw(`NULL AS reference_code`),
+        db.raw(`TIMESTAMP(vl.vstdate, p.intime) AS time_start`),
+        db.raw(`TIMESTAMP(COALESCE(p.outdate, vl.vstdate), p.outtime) AS time_end`),
+        db.raw(`NULL AS rx_wait_minutes`)
+      );
+
+    // 2) SCR : คัดกรอง / วัดความดัน
+    const screenQuery = db('opdscreen_bp as s')
+      .select(
+        's.vn',
+        db.raw(`'SCR'`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`TIMESTAMP(s.screen_date, s.screen_time)`),
+        db.raw(`NULL`),
+        db.raw(`NULL`)
+      )
+      .whereIn('s.vn', visitNo)
+      .whereNotNull('s.screen_date')
+      .whereNotNull('s.screen_time');
+
+    // 3) PE : ตรวจรักษา (service_time)
+    const peQuery = db('service_time as st')
+      .join('vn_list as vl', 'vl.vn', 'st.vn')
+      .join('ovst as o', 'o.vn', 'st.vn')
+      .leftJoin('kskdepartment as dep', 'dep.depcode', 'st.service5_dep')
+      .joinRaw(`LEFT JOIN doctor doc ON doc.code = COALESCE(
+                  NULLIF(o.doctor, ''),
+                  (SELECT d.doctor FROM ovstdiag d
+                    WHERE d.vn = st.vn AND d.diagtype = '1' LIMIT 1))`)
+      .select(
+        'st.vn',
+        db.raw(`'PE'`),
+        db.raw(`NULL`),
+        'st.service5_dep',
+        'dep.department',
+        'doc.code',
+        db.raw(`CASE
+                  WHEN doc.code IS NULL                  THEN NULL
+                  WHEN doc.provider_type_code LIKE '01%' THEN 'DR'
+                  WHEN doc.provider_type_code LIKE '02%' THEN 'DENT'
+                  WHEN doc.provider_type_code LIKE '03%' THEN 'NURSE'
+                  ELSE 'LIC'
+                END`),
+        'doc.licenseno',
+        db.raw(`TIMESTAMP(vl.vstdate, st.service5)`),
+        db.raw(`TIMESTAMP(vl.vstdate, st.service12)`),
+        db.raw(`NULL`)
+      )
+      .where((w) => w.whereNotNull('st.service5').orWhereNotNull('st.service12'));
+
+    // 4) DRUG : คิวจ่ายยา (ovst_queue_server_drug)
+    // การจ่ายยา -------------------------------------------------------------
+    let rxWaitMinutes = await db
+      .from(
+        db('ovst as o')
+          .innerJoin('rx_operator as rx', 'rx.vn', 'o.vn')
+          .leftJoin('service_time as s', 's.vn', 'o.vn')
+          .select(
+            'o.vn',
+            // เวลาปริ้นสติ๊กเกอร์ยา (rx_operator หรือ service_time.service6)
+            db.raw(`COALESCE(MIN(CASE WHEN rx.print_count > 0 THEN rx.rx_time END), s.service6) AS print_sticker_time`),
+            // เวลากดจ่ายยาเสร็จ (rx_operator.pay='Y' หรือ service_time.service16)
+            db.raw(`COALESCE(MAX(CASE WHEN rx.pay = 'Y' THEN rx.rx_time END), s.service16) AS dispense_done_time`)
+          )
+          .whereIn('o.vn', visitNo)
+          .groupBy('o.vn', 's.service6', 's.service16')
+          .as('d')
+      )
+      .select(
+        'd.vn',
+        'd.print_sticker_time as rx_entry_at',
+        'd.print_sticker_time as review_start_at',
+        'd.dispense_done_time as dispense_at',
+        // ระยะเวลารอจัด-จ่ายยา (นาที) ไม่ให้ติดลบ
+        db.raw(`CASE
+                 WHEN d.dispense_done_time >= d.print_sticker_time
+                 THEN ROUND(
+                     TIMESTAMPDIFF(SECOND, d.print_sticker_time, d.dispense_done_time) / 60.0,
+                     1
+                 )
+               END AS rx_wait_minutes`)
+      )
+      .where((w) => w.whereNotNull('d.print_sticker_time').orWhereNotNull('d.dispense_done_time'));
+
+    let drugTime = rxWaitMinutes.map(row => ({
+      vn: row.vn,
+      stage_code: 'DRUG',
+      order_time: row?.rx_entry_at || null,
+      time_start: row?.review_start_at || row?.rx_entry_at,
+      time_end: row.dispense_at,
+      rx_wait_minutes: row.rx_wait_minutes
+    }));
+
+    // 5.1) LAB
+    const labQuery = db('lab_head as l')
+      .select(
+        'l.vn',
+        db.raw(`'LAB'`),
+        db.raw(`CAST(l.lab_order_number AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(TIMESTAMP(l.order_date, l.order_time),
+                         TIMESTAMP(l.report_date, l.report_time))`),
+        db.raw(`TIMESTAMP(l.report_date, l.report_time)`),
+        db.raw(`NULL`)
+      )
+      .whereIn('l.vn', visitNo);
+
+    // 5.2) XRAY : จบ = เวลาถ่ายภาพ (examined); report_time ใช้เฉพาะเมื่อมีเวลาจริง
+    const xrayQuery = db('xray_report as x')
+      .select(
+        'x.vn',
+        db.raw(`'XRAY'`),
+        db.raw(`CAST(x.xn AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(TIMESTAMP(x.request_date, x.request_time),
+                         TIMESTAMP(x.examined_date, x.examined_time),
+                         TIMESTAMP(x.report_date, NULLIF(x.report_time, '00:00:00')))`),
+        db.raw(`COALESCE(TIMESTAMP(x.examined_date, x.examined_time),
+                         TIMESTAMP(x.report_date, NULLIF(x.report_time, '00:00:00')))`),
+        db.raw(`NULL`)
+      )
+      .whereIn('x.vn', visitNo);
+
+    // 5.3) EKG (ติดป้าย 'XRAY' เหมือนโค้ดเดิม)
+    const ekgQuery = db('ekg_request as e')
+      .select(
+        'e.vn',
+        db.raw(`'XRAY'`),
+        db.raw(`CAST(e.ekg_request_id AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(TIMESTAMP(e.ekg_request_date, e.ekg_request_time),
+                         TIMESTAMP(e.ekg_report_date, e.ekg_report_time))`),
+        db.raw(`TIMESTAMP(e.ekg_report_date, e.ekg_report_time)`),
+        db.raw(`NULL`)
+      )
+      .whereIn('e.vn', visitNo);
+
+    // 5.4) CONS : doctor_consult
+    const consultQuery = db('doctor_consult as c')
+      .select(
+        'c.vn',
+        db.raw(`'CONS'`),
+        db.raw(`CAST(c.consult_id AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(TIMESTAMP(c.consult_date, c.consult_time),
+                         TIMESTAMP(c.reply_date, c.reply_time))`),
+        db.raw(`TIMESTAMP(c.reply_date, c.reply_time)`),
+        db.raw(`NULL`)
+      )
+      .whereIn('c.vn', visitNo);
+
+    // 5.5) CONS : refer_consult
+    const referConsultQuery = db('refer_consult as rc')
+      .select(
+        'rc.vn',
+        db.raw(`'CONS'`),
+        db.raw(`CAST(rc.refer_consult_id AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(rc.ask_datetime, rc.answer_datetime)`),
+        'rc.answer_datetime',
+        db.raw(`NULL`)
+      )
+      .whereIn('rc.vn', visitNo);
+
+    // 6) CASH : ออกใบเสร็จ (ไม่นับใบที่ยกเลิก)
+    const cashQuery = db('rcpt_print as r')
+      .select(
+        'r.vn',
+        db.raw(`'CASH'`),
+        db.raw(`CAST(r.rcpno AS CHAR)`),
+        db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`), db.raw(`NULL`),
+        db.raw(`COALESCE(r.bill_date_time, TIMESTAMP(r.bill_date, r.bill_time))`),
+        db.raw(`COALESCE(r.bill_date_time, TIMESTAMP(r.bill_date, r.bill_time))`),
+        db.raw(`NULL`)
+      )
+      .whereIn('r.vn', visitNo)
+      .whereRaw(`IFNULL(r.status, '') <> 'ABORT'`);
+
+    const timeline = serviceQuery.unionAll([
+      screenQuery, peQuery,
+      labQuery, xrayQuery, ekgQuery, consultQuery, referConsultQuery,
+      cashQuery
+    ]);
+
+    const rows = await db
+      .with('vn_list', db('ovst').select('vn', 'vstdate').whereIn('vn', visitNo))
+      .with('timeline', timeline)
+      .select('t.*', db.raw(`COALESCE(t.time_end, t.time_start) AS time_check`))
+      .from('timeline as t')
+      .whereRaw(`COALESCE(t.time_end, t.time_start) IS NOT NULL`)
+      .orderBy(['t.vn', 'time_check']);
+
+    // แปลงวันเวลาเป็น string เวลาท้องถิ่น (Asia/Bangkok) ให้เหมือนรูปแบบเดิม
+    const fmt = (value: any) => value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : null;
+    return rows.map((row: any) => ({
+      ...row,
+      time_start: fmt(row.time_start),
+      time_end: fmt(row.time_end),
+      time_check: fmt(row.time_check),
+    }));
   }
 }
