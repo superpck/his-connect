@@ -111,7 +111,6 @@ async function cronjob(fastify) {
             (0, jobRunner_1.runJob)('updateAlive', moph_erp_1.updateAlive, true);
             (0, jobRunner_1.runJob)('sendWardName', moph_erp_1.sendWardName, true);
             (0, jobRunner_1.runJob)('sendBedNo', moph_erp_1.sendBedNo, true);
-            (0, service_time_1.opdTimeService)();
         }, 5000);
     }
     let tickCount = 0;
