@@ -1990,7 +1990,8 @@ class HisHosxpv4Model {
         if (!visitNo || !Array.isArray(visitNo) || visitNo.length === 0) {
             return [];
         }
-        const isPg = ['pg', 'postgresql', 'pgnative'].includes(db.client.config.client);
+        const clientName = String(db.client.config.client || '').toLowerCase();
+        const isPg = ['pg', 'postgresql', 'pgnative'].includes(clientName);
         const combineDateTimeSql = (dateCol, timeCol) => {
             if (isPg) {
                 return `CASE WHEN ${dateCol} IS NOT NULL AND ${timeCol} IS NOT NULL THEN (${dateCol}::date + ${timeCol}::time) ELSE NULL END`;
@@ -1998,6 +1999,9 @@ class HisHosxpv4Model {
             return `TIMESTAMP(${dateCol}, ${timeCol})`;
         };
         const nullTimestampSql = isPg ? `CAST(NULL AS TIMESTAMP)` : `NULL`;
+        const castStringSql = (col) => {
+            return isPg ? `CAST(${col} AS TEXT)` : `CAST(${col} AS CHAR)`;
+        };
         let opdVS = await db('opdscreen_bp')
             .select('vn', 'screen_date', 'screen_time')
             .whereIn('vn', visitNo)
@@ -2019,15 +2023,23 @@ class HisHosxpv4Model {
             .orderBy(['s.service_begin_datetime', 's.ovst_service_time_id']);
         drTime = drTime.map((row) => {
             const provider_type_code = row.provider_type_code || '';
-            const reference_type = provider_type_code.startsWith('01') ? 'DR' :
-                provider_type_code.startsWith('02') ? 'DENT' :
-                    provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+            const reference_type = provider_type_code.startsWith('01')
+                ? 'DR'
+                : provider_type_code.startsWith('02')
+                    ? 'DENT'
+                    : provider_type_code.startsWith('03')
+                        ? 'NURSE'
+                        : 'LIC';
             return {
                 ...row,
                 stage_code: 'PE',
                 reference_type,
-                time_start: row.doctor_started_at ? (0, dayjs_1.default)(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss') : null,
-                time_end: row.doctor_finished_at ? (0, dayjs_1.default)(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss') : null,
+                time_start: row.doctor_started_at
+                    ? (0, dayjs_1.default)(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss')
+                    : null,
+                time_end: row.doctor_finished_at
+                    ? (0, dayjs_1.default)(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss')
+                    : null,
             };
         });
         let result = await db('ovst_service_time as v')
@@ -2074,25 +2086,25 @@ class HisHosxpv4Model {
             };
         });
         let investResult = await db('lab_head')
-            .select('vn', db.raw(`? AS service_type`, ['LAB']), db.raw(`CAST(lab_order_number AS VARCHAR) AS source_id`), db.raw(`${combineDateTimeSql('order_date', 'order_time')} AS requested_at`), db.raw(`${combineDateTimeSql('receive_date', 'receive_time')} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
+            .select('vn', db.raw(`? AS service_type`, ['LAB']), db.raw(`${castStringSql('lab_order_number')} AS source_id`), db.raw(`${combineDateTimeSql('order_date', 'order_time')} AS requested_at`), db.raw(`${combineDateTimeSql('receive_date', 'receive_time')} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
             .whereIn('vn', visitNo)
             .unionAll(function () {
-            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`CAST(xn AS VARCHAR) AS source_id`), db.raw(`${combineDateTimeSql('request_date', 'request_time')} AS requested_at`), db.raw(`${combineDateTimeSql('accept_date', 'accept_time')} AS accepted_at`), db.raw(`${combineDateTimeSql('examined_date', 'examined_time')} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
+            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`${castStringSql('xn')} AS source_id`), db.raw(`${combineDateTimeSql('request_date', 'request_time')} AS requested_at`), db.raw(`${combineDateTimeSql('accept_date', 'accept_time')} AS accepted_at`), db.raw(`${combineDateTimeSql('examined_date', 'examined_time')} AS performed_at`), db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`))
                 .from('xray_report')
                 .whereIn('vn', visitNo);
         })
             .unionAll(function () {
-            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`CAST(ekg_request_id AS VARCHAR) AS source_id`), db.raw(`${combineDateTimeSql('ekg_request_date', 'ekg_request_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('ekg_report_date', 'ekg_report_time')} AS reported_at`))
+            this.select('vn', db.raw(`? AS service_type`, ['XRAY']), db.raw(`${castStringSql('ekg_request_id')} AS source_id`), db.raw(`${combineDateTimeSql('ekg_request_date', 'ekg_request_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('ekg_report_date', 'ekg_report_time')} AS reported_at`))
                 .from('ekg_request')
                 .whereIn('vn', visitNo);
         })
             .unionAll(function () {
-            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`CAST(consult_id AS VARCHAR) AS source_id`), db.raw(`${combineDateTimeSql('consult_date', 'consult_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('reply_date', 'reply_time')} AS reported_at`))
+            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`${castStringSql('consult_id')} AS source_id`), db.raw(`${combineDateTimeSql('consult_date', 'consult_time')} AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`${combineDateTimeSql('reply_date', 'reply_time')} AS reported_at`))
                 .from('doctor_consult')
                 .whereIn('vn', visitNo);
         })
             .unionAll(function () {
-            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`CAST(refer_consult_id AS VARCHAR) AS source_id`), db.raw(`ask_datetime AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`answer_datetime AS reported_at`))
+            this.select('vn', db.raw(`? AS service_type`, ['CONS']), db.raw(`${castStringSql('refer_consult_id')} AS source_id`), db.raw(`ask_datetime AS requested_at`), db.raw(`${nullTimestampSql} AS accepted_at`), db.raw(`${nullTimestampSql} AS performed_at`), db.raw(`answer_datetime AS reported_at`))
                 .from('refer_consult')
                 .whereIn('vn', visitNo);
         });

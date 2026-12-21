@@ -2960,18 +2960,24 @@ export class HisHosxpv4Model {
       return [];
     }
 
-    const isPg = ['pg', 'postgresql', 'pgnative'].includes(db.client.config.client);
+    const clientName = String(db.client.config.client || '').toLowerCase();
+    const isPg = ['pg', 'postgresql', 'pgnative'].includes(clientName);
 
-    // Helper: รวม date + time ให้ใช้ได้ทั้ง MySQL และ PostgreSQL
+    // Helper 1: รวม date + time ให้ใช้ได้ทั้ง MySQL, MariaDB และ PostgreSQL
     const combineDateTimeSql = (dateCol: string, timeCol: string) => {
       if (isPg) {
-        // ป้องกันกรณี date หรือ time เป็น null แล้วบวกกันพัง
         return `CASE WHEN ${dateCol} IS NOT NULL AND ${timeCol} IS NOT NULL THEN (${dateCol}::date + ${timeCol}::time) ELSE NULL END`;
       }
       return `TIMESTAMP(${dateCol}, ${timeCol})`;
     };
 
+    // Helper 2: ค่า NULL สำหรับคอลัมน์ Timestamp ใน UNION ALL
     const nullTimestampSql = isPg ? `CAST(NULL AS TIMESTAMP)` : `NULL`;
+
+    // Helper 3: แปลงชนิดข้อมูล source_id ใน UNION ALL (PgSQL ใช้ TEXT, MySQL/MariaDB ใช้ CHAR)
+    const castStringSql = (col: string) => {
+      return isPg ? `CAST(${col} AS TEXT)` : `CAST(${col} AS CHAR)`;
+    };
 
     // 1. ข้อมูลการส่งตรวจ -------------------------------------------------------------
     let opdVS = await db('opdscreen_bp')
@@ -2993,10 +2999,15 @@ export class HisHosxpv4Model {
       .leftJoin('doctor as d', 's.doctor', 'd.code')
       .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
       .select(
-        's.vn', 's.ovst_service_time_id', 's.doctor', 's.depcode',
+        's.vn',
+        's.ovst_service_time_id',
+        's.doctor',
+        's.depcode',
         's.service_begin_datetime as doctor_started_at',
         's.service_end_datetime as doctor_finished_at',
-        'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code',
+        'd.licenseno as reference_code',
+        'd.cid',
+        'd.provider_type_code',
         'provider_type.provider_type_name'
       )
       .whereIn('s.vn', visitNo)
@@ -3005,16 +3016,24 @@ export class HisHosxpv4Model {
 
     drTime = drTime.map((row) => {
       const provider_type_code = row.provider_type_code || '';
-      const reference_type = provider_type_code.startsWith('01') ? 'DR' :
-        provider_type_code.startsWith('02') ? 'DENT' :
-          provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+      const reference_type = provider_type_code.startsWith('01')
+        ? 'DR'
+        : provider_type_code.startsWith('02')
+          ? 'DENT'
+          : provider_type_code.startsWith('03')
+            ? 'NURSE'
+            : 'LIC';
 
       return {
         ...row,
         stage_code: 'PE',
         reference_type,
-        time_start: row.doctor_started_at ? dayjs(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss') : null,
-        time_end: row.doctor_finished_at ? dayjs(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss') : null,
+        time_start: row.doctor_started_at
+          ? dayjs(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss')
+          : null,
+        time_end: row.doctor_finished_at
+          ? dayjs(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss')
+          : null,
       };
     });
 
@@ -3022,7 +3041,7 @@ export class HisHosxpv4Model {
     let result = await db('ovst_service_time as v')
       .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
       .select('v.*', 'dep.department')
-      .whereIn('v.vn', visitNo) // ระบุ v.vn ป้องกัน ambiguous column ใน PgSQL
+      .whereIn('v.vn', visitNo)
       .orderBy('v.service_end_datetime', 'desc');
 
     let serviceTime = result.map((item: any) => ({
@@ -3034,7 +3053,7 @@ export class HisHosxpv4Model {
       time_end: item.service_end_datetime,
     }));
 
-    // 4. การจ่ายยา (ย้ายการคำนวณนาทีมาทำใน JS เพื่อเลี่ยง TIMESTAMPDIFF / EXTRACT) --------
+    // 4. การจ่ายยา --------------------------------------------------------------------
     let rxWaitMinutes = await db('ovst as v')
       .leftJoin('rx_stat as r', 'r.vn', 'v.vn')
       .leftJoin(
@@ -3084,7 +3103,7 @@ export class HisHosxpv4Model {
       .select(
         'vn',
         db.raw(`? AS service_type`, ['LAB']),
-        db.raw(`CAST(lab_order_number AS VARCHAR) AS source_id`), // Cast ป้องกัน int vs varchar ใน UNION
+        db.raw(`${castStringSql('lab_order_number')} AS source_id`),
         db.raw(`${combineDateTimeSql('order_date', 'order_time')} AS requested_at`),
         db.raw(`${combineDateTimeSql('receive_date', 'receive_time')} AS accepted_at`),
         db.raw(`${nullTimestampSql} AS performed_at`),
@@ -3095,7 +3114,7 @@ export class HisHosxpv4Model {
         this.select(
           'vn',
           db.raw(`? AS service_type`, ['XRAY']),
-          db.raw(`CAST(xn AS VARCHAR) AS source_id`),
+          db.raw(`${castStringSql('xn')} AS source_id`),
           db.raw(`${combineDateTimeSql('request_date', 'request_time')} AS requested_at`),
           db.raw(`${combineDateTimeSql('accept_date', 'accept_time')} AS accepted_at`),
           db.raw(`${combineDateTimeSql('examined_date', 'examined_time')} AS performed_at`),
@@ -3108,7 +3127,7 @@ export class HisHosxpv4Model {
         this.select(
           'vn',
           db.raw(`? AS service_type`, ['XRAY']),
-          db.raw(`CAST(ekg_request_id AS VARCHAR) AS source_id`),
+          db.raw(`${castStringSql('ekg_request_id')} AS source_id`),
           db.raw(`${combineDateTimeSql('ekg_request_date', 'ekg_request_time')} AS requested_at`),
           db.raw(`${nullTimestampSql} AS accepted_at`),
           db.raw(`${nullTimestampSql} AS performed_at`),
@@ -3121,7 +3140,7 @@ export class HisHosxpv4Model {
         this.select(
           'vn',
           db.raw(`? AS service_type`, ['CONS']),
-          db.raw(`CAST(consult_id AS VARCHAR) AS source_id`),
+          db.raw(`${castStringSql('consult_id')} AS source_id`),
           db.raw(`${combineDateTimeSql('consult_date', 'consult_time')} AS requested_at`),
           db.raw(`${nullTimestampSql} AS accepted_at`),
           db.raw(`${nullTimestampSql} AS performed_at`),
@@ -3134,7 +3153,7 @@ export class HisHosxpv4Model {
         this.select(
           'vn',
           db.raw(`? AS service_type`, ['CONS']),
-          db.raw(`CAST(refer_consult_id AS VARCHAR) AS source_id`),
+          db.raw(`${castStringSql('refer_consult_id')} AS source_id`),
           db.raw(`ask_datetime AS requested_at`),
           db.raw(`${nullTimestampSql} AS accepted_at`),
           db.raw(`${nullTimestampSql} AS performed_at`),
@@ -3157,7 +3176,9 @@ export class HisHosxpv4Model {
         'r.vn',
         'r.finance_number',
         'r.rcpno',
-        db.raw(`COALESCE(r.bill_date_time, ${combineDateTimeSql('r.bill_date', 'r.bill_time')}) AS receipt_issued_at`),
+        db.raw(
+          `COALESCE(r.bill_date_time, ${combineDateTimeSql('r.bill_date', 'r.bill_time')}) AS receipt_issued_at`
+        ),
         'r.last_print_datetime',
         'r.print_count',
         'r.finance_pay_type_id',
@@ -3174,13 +3195,12 @@ export class HisHosxpv4Model {
     let billingData = cashResult.map((row) => ({
       ...row,
       service_type: 'CASH',
-      // ปรับ boolean ให้เหมือนกัน (MySQL คืน 1/0, PgSQL คืน true/false)
       has_abort_record: Boolean(row.has_abort_record),
       time_start: row.receipt_issued_at || null,
       time_end: row.receipt_issued_at || null,
     }));
 
-    // 7. รวมข้อมูลและเรียงลำดับตามเวลา (Normalize เป็น Date/Timestamp ก่อนเทียบ) -----------
+    // 7. รวมข้อมูลทั้งหมดและเรียงลำดับตามเวลา -------------------------------------------
     let data = [...serviceTime, ...opdVS, ...drTime, ...drugTime, ...investTime, ...billingData]
       .map((row) => {
         const rawCheck = row.time_end || row.time_start || null;
