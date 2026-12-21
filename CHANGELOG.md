@@ -12,6 +12,8 @@
 ## Feature
   - เพิ่มการส่งข้อมูลระยะเวลาผู้ป่วยนอก
   - ปรับตารางการ select time ของแพทย์ และการจ่ายยา
+  - เพิ่มตัวแปร SEND_SERVICE_TIME=true | false ใน config file
+  - แก้ไข sql ของ HIS
 
 # 3.11.4
 ## Bug fix

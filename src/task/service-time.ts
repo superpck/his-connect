@@ -9,11 +9,17 @@ import hisModel from './../routes/his/hismodel';
 const dbConnection = require('../plugins/db');
 let db: Knex = dbConnection('HIS');
 
+const isSendTimeService: boolean = process.env.SEND_SERVICE_TIME?.trim().toLowerCase() !== 'false';
+
 let token: string;
 const sendUrl = process.env.NREFER_API_URL || 'https://nrefer.moph.go.th/api/his';
 
 export const opdTimeService = async (date: any = null) => {
-  date = date || dayjs().subtract(1, 'days').format('YYYY-MM-DD');
+  if (!isSendTimeService) {
+    console.log(dayjs().format('HH:mm:ss'), 'opdTimeService is disabled by SEND_SERVICE_TIME=false');
+    return false;
+  }
+  date = date || dayjs().subtract(25, 'hours').format('YYYY-MM-DD');
   return opdVisit(date);
 }
 
@@ -69,12 +75,13 @@ const opdVisit = async (date: any) => {
         }
 
         const diagnosis_opd = opdDiagnosis.filter((item: any) => item.vn === row.vn);
+        const date_serv = dayjs(row.date_serv).format('YYYY-MM-DD');
         let visit = {
           visit_id: row.hospcode + '-' + (row.vn || row.seq),
           hospcode: row.hospcode || process.env.HOSPCODE,
-          vn: row.vn,
-          visit_date: dayjs(row.date_serv).format('YYYY-MM-DD'),
-          time_regis: dayjs(row.date_serv + ' ' + row.time_serv).format('YYYY-MM-DD HH:mm:ss'),
+          vn: row.vn || row.seq,
+          visit_date: date_serv,
+          time_regis: dayjs(date_serv + ' ' + row.time_serv).format('YYYY-MM-DD HH:mm:ss'),
           time_finished: row.time_finished,
           service_type: row.typein,
           triage_level: row.triage_level || row.emergency || row.triage || null,
@@ -91,7 +98,7 @@ const opdVisit = async (date: any) => {
         data.push({ ...visit, rowBytes });
       }
       const resultSent = await sendMoph(data);
-      console.log(resultSent);
+      // console.log(resultSent);
       return resultSent;
     }
     return true;
@@ -113,9 +120,8 @@ const opdVisit = async (date: any) => {
 
       // search opd diagnosis
       rowsDx = await hisModel.getDiagnosisOpd(db, vn);
-
     } catch (error) {
-      console.error('==> getOpdVisitTimestamp', error);
+      console.error('getOpdVisitTimestamp (2)', error.message || error);
       sendingError({
         route_name: 'getOpdVisitTimestamp', error_code: error.status || '500',
         error_message: error.message || ''
@@ -148,16 +154,16 @@ const opdVisit = async (date: any) => {
         const chunkGzip = await gzip({ data: chunk });
         const response = await axios.post(url, chunkGzip, { headers });
         sentResult.push(response.data);
-        console.log('sent opdTimeService to moph', i+1, chunk.length, response?.status, response?.data?.result?.rows?.slice(0,2));
+        console.log('sent opdTimeService to moph',
+          `start:${i + 1}: ${chunk.length} rows size:${(JSON.stringify(chunk).length / 1024).toFixed(2)}KiB compressed:${(chunkGzip.length / 1024).toFixed(2)}KiB response:`,
+          response?.status, response?.data?.result?.rows?.slice(0, 2));
       }
-      // console.log('==> opdTimeService sent', rows.length, sentResult)
       return sentResult;
     } catch (error) {
       sendingError({
         route_name: 'opdTimeService', error_code: error.status || '500',
         error_message: error.message || ''
       });
-      console.error('==> sendMoph', error);
       console.error('==> sendMoph', error.status || '', error.message || error);
       return 0;
     }

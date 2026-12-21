@@ -233,12 +233,13 @@ export class HisIHospitalModel {
     query = query.select(db.raw('? as hospcode', [hisHospcode]),
       'visit.hn as pid', 'visit.hn', 'visit.no_card as cid',
       'visit.title as prename', 'visit.name as fname', 'visit.surname as lname',
-      'visit.birth as dob', 'visit.sex',
-      'visit.vn as seq', 'visit.date as date_serv',
+      'visit.birth as dob', 'visit.sex', 'visit.vn',
+      'visit.vn as seq', 'visit.date as date_serv', 'visit.time_up',
       'visit.hospmain as main', 'visit.hospsub as hsub', 'visit.waistline as waist',
-      'visit.refer as referinhosp',
+      'visit.refer as referinhosp', 'visit.type_visit',
       'visit.dep as clinic_local_code', 'visit.dep_name as clinic_local_name',
-      'visit.dep_standard as clinic', 'visit.dr',
+      'visit.dep_standard as clinic', 'visit.clinic_std as clinic_code',
+      'visit.dr', 'visit.emg as triage_level',
       db.raw(" case when visit.time='' or visit.time='08:00' then visit.time_reg else visit.time end as time_serv "),
       db.raw('? as servplace', [1]), 'visit.nurse_cc as chiefcomp',
       'visit.pi_dr as presentillness', 'visit.pe_dr as physicalexam', 'visit.nurse_ph as pasthistory',
@@ -250,19 +251,42 @@ export class HisIHospitalModel {
       'triage.gcs', 'triage.o2sat', 'triage.pupil_lt as pupil_left', 'triage.pupil_rt as pupil_right',
       db.raw('IF(visit.period>1,2,1) AS intime'), 'visit.cost as price', 'visit.opd_result_hdc as typeout',
       db.raw('IF(visit.hospmain=? OR visit.`add`=?,1,2) AS location', [hcode, '4001']),
-      db.raw('concat(visit.date, " " , visit.time) as d_update'));
+      db.raw('concat(visit.date, " " , visit.time) as d_update'))
+      .whereNotIn('visit.status', [8, 20]);
 
     // console.log(query.orderBy('visit.date', 'desc').toString());
-    const result = await query.orderBy('visit.date', 'desc');
+    let result = await query.orderBy('visit.date', 'desc');
+    result = result.map((row: any) => {
+      row.clinic_code = row.clinic_code || row.clinic;    // ตาม กบรส./HDC
+      row.clinic_type = [1, 40].includes(row?.clinic_local_code) ? 'E' : 'G'; // G,E,O,S,P,V,N
+      row.triage_level = row?.triage_level == '0' ? 'N' : row?.triage_level;
+      row.result_code = row.typeout;
+
+      // เวลาสิ้นสุดการรักษา
+      if (row.time_up) {
+        row.time_finished = dayjs(row.date_serv).format('YYYY-MM-DD HH:mm:ss') + ' ' + row.time_up;
+      }
+      delete row.time_up;
+
+      row.register_type = '1';
+      row.typein = row?.type_visit == '1' ? '2' : '1';   // 1-ทั่วไป 2-นัด 5-Telemed 99 อื่นๆ
+      delete row.type_visit;
+
+      return row;
+    });
     return result;
   }
 
-  getDiagnosisOpd(db: Knex, visitno: string, hospCode = hisHospcode) {
-    return db('view_opd_dx_hdc as dx')
-      .select('dx.*')
+  async getDiagnosisOpd(db: Knex, visitno: any, hospCode = hisHospcode) {
+    let query = db('view_opd_dx_hdc as dx')
+    if (Array.isArray(visitno)) {
+      query.whereIn('SEQ', visitno);
+    } else {
+      query.where('SEQ', visitno);
+    }
+    return await query.select('dx.*')
       .select(db.raw(' "IT" as codeset'))
       .select(db.raw(`case when substr(dx.DIAGCODE,1,1) in ('V','W','X','Y') then 4 else dx.DIAGTYPE end as dxtype`))
-      .where('SEQ', visitno)
       .orderBy('dxtype')
       .orderBy('dx.D_UPDATE')
       .limit(maxLimit);
@@ -999,6 +1023,147 @@ export class HisIHospitalModel {
   }
 
   async opdVisitTime(db: Knex, visitNo: any) {
-    return [];
+    let result: any
+    // เวลาเริ่ม/สิ้นสุด
+    result = await db('view_opd_visit')
+      .whereIn('vn', visitNo)
+    const serviceTime = result.map((row: any) => {
+      const time_start = dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time;
+      return {
+        stage_code: 'SERVICE',
+        vn: row.vn,
+        time_start
+      };
+    });
+
+    // เวลาคัดกรอง
+    result = await db('opd_vs')
+      .whereIn('vn', visitNo).groupBy('vn');
+    const opdVS = result.map((row: any) => {
+      const time_start = row?.time_vs1 ? (dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time_vs1) : null;
+      return {
+        stage_code: 'SCR',
+        reference_type: 'NURSE',
+        vn: row.vn,
+        time_start,
+        time_end: row?.nurse_end_at
+      };
+    });
+
+    // เวลา nurse exit
+    result = await db('opd_nurse_advice')
+      .whereIn('vn', visitNo).groupBy('vn');
+    const nurseExit = result.map((row: any) => {
+      return {
+        stage_code: 'NEXIT',
+        reference_type: 'NURSE',
+        vn: row.vn,
+        time_start: row?.adive_start_at,
+        time_end: row?.adive_datetime
+      };
+    });
+
+    // เวลาแพทย์ตรวจ
+    result = await db('opd_treatment')
+      .whereIn('vn', visitNo)
+      .where('type_data', 'DR');
+    const drTime = result.map((row: any) => {
+      return {
+        stage_code: 'PE',
+        vn: row.vn,
+        reference_type: 'DR',
+        reference_code: row.dr,
+        time_start: row.date
+      };
+    });
+
+    // เวลาตรวจ Lab
+    result = await db('lab_result')
+      .select('*')
+      .max('date_result as max_date_result')
+      .whereIn('vn', visitNo)
+      .groupBy('vn');
+    result = result.map((row: any) => {
+      const time_start = dayjs(row.date).format('YYYY-MM-DD') + ' ' + (row.time_confirm || row.time_request);
+      return {
+        stage_code: 'LAB',
+        reference_type: 'ORDNO',
+        reference_code: row.lab_no,
+        vn: row.vn,
+        time_start,
+        time_end: row.max_date_result || row.date_result
+      };
+    });
+    let investTime = result;
+
+    // เวลาตรวจ X-Ray
+    result = await db('view_xray_request_item')
+      .select('*')
+      .max('ris_result as max_ris_result')
+      .whereIn('vn', visitNo)
+      .whereNull('cancel_date')
+      .groupBy('id');
+    result = result.map((row: any) => {
+      return {
+        stage_code: 'XRAY',
+        reference_type: 'ORDNO',
+        reference_code: row.id,
+        vn: row.vn,
+        time_start: row.ris_get || (dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time),
+        time_end: row.max_ris_result || row.ris_result
+      };
+    });
+    investTime = [...investTime, ...result];
+
+    // เวลาตรวจ Patho
+    // เวลาตรวจ Cyto
+
+    // เวลาจ่ายยา
+    result = await db('pharmacy_opd_drug_pay')
+      .whereIn('vn', visitNo)
+      .where('iscancel', 0);
+    const drugTime = result.map((row: any) => {
+      const time_start = dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time_inp;
+      return {
+        stage_code: 'DRUG',
+        reference_type: 'ORDNO',
+        reference_code: row.code_pay,
+        vn: row.vn,
+        time_start,
+        time_end: row.time_pay ? (dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time_pay) : null
+      };
+    });
+
+    // เวลาจ่ายเงิน
+    result = await db('finance_bill')
+      .whereIn('vn', visitNo)
+      .where('iscancel', 0);
+    const billingData = result.map((row: any) => {
+      const time_start = dayjs(row.date).format('YYYY-MM-DD') + ' ' + row.time;
+      return {
+        stage_code: 'BILL',
+        vn: row.vn,
+        time_start,
+      };
+    });
+
+    // รวมข้อมูลทั้งหมดและเรียงลำดับตามเวลา -------------------------------------------
+    let data = [...serviceTime, ...opdVS, ...drTime, ...nurseExit, ...drugTime, ...investTime, ...billingData]
+      .map((row) => {
+        const rawCheck = row.time_end || row.time_start || null;
+        if (row?.time_start) {
+          row.time_start = dayjs(row.time_start).format('YYYY-MM-DD HH:mm:ss');
+        }
+        if (row?.time_end) {
+          row.time_end = dayjs(row.time_end).format('YYYY-MM-DD HH:mm:ss');
+        }
+        return {
+          ...row,
+          time_check: rawCheck ? dayjs(rawCheck).format('YYYY-MM-DD HH:mm:ss') : null,
+        };
+      })
+      .filter((row) => row.time_check !== null)
+      .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+    return data;
   }
 }
