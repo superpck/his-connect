@@ -2745,7 +2745,7 @@ export class HisHosxpv4Model {
     }
   }
 
-  async opdVisitTime(db: Knex, visitNo: any) {
+  async opdVisitTime1(db: Knex, visitNo: any) {
     if (!visitNo || !Array.isArray(visitNo)) {
       return [];
     }
@@ -2953,6 +2953,245 @@ export class HisHosxpv4Model {
     })
       .filter((row) => row.time_check !== null)
       .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+    return data;
+  }
+  async opdVisitTime(db: Knex, visitNo: any) {
+    if (!visitNo || !Array.isArray(visitNo) || visitNo.length === 0) {
+      return [];
+    }
+
+    const isPg = ['pg', 'postgresql', 'pgnative'].includes(db.client.config.client);
+
+    // Helper: รวม date + time ให้ใช้ได้ทั้ง MySQL และ PostgreSQL
+    const combineDateTimeSql = (dateCol: string, timeCol: string) => {
+      if (isPg) {
+        // ป้องกันกรณี date หรือ time เป็น null แล้วบวกกันพัง
+        return `CASE WHEN ${dateCol} IS NOT NULL AND ${timeCol} IS NOT NULL THEN (${dateCol}::date + ${timeCol}::time) ELSE NULL END`;
+      }
+      return `TIMESTAMP(${dateCol}, ${timeCol})`;
+    };
+
+    const nullTimestampSql = isPg ? `CAST(NULL AS TIMESTAMP)` : `NULL`;
+
+    // 1. ข้อมูลการส่งตรวจ -------------------------------------------------------------
+    let opdVS = await db('opdscreen_bp')
+      .select('vn', 'screen_date', 'screen_time')
+      .whereIn('vn', visitNo)
+      .whereNotNull('screen_date')
+      .whereNotNull('screen_time')
+      .orderBy('vn');
+
+    opdVS = opdVS.map((row) => ({
+      ...row,
+      stage_code: 'SCR',
+      time_start: `${dayjs(row.screen_date).format('YYYY-MM-DD')} ${row.screen_time}`,
+      time_end: null,
+    }));
+
+    // 2. ข้อมูลการรักษาของแพทย์ --------------------------------------------------------
+    let drTime = await db('ovst_service_time as s')
+      .leftJoin('doctor as d', 's.doctor', 'd.code')
+      .leftJoin('provider_type', 'd.provider_type_code', 'provider_type.provider_type_code')
+      .select(
+        's.vn', 's.ovst_service_time_id', 's.doctor', 's.depcode',
+        's.service_begin_datetime as doctor_started_at',
+        's.service_end_datetime as doctor_finished_at',
+        'd.licenseno as reference_code', 'd.cid', 'd.provider_type_code',
+        'provider_type.provider_type_name'
+      )
+      .whereIn('s.vn', visitNo)
+      .andWhere('s.ovst_service_time_type_code', 'OPD-DOCTOR')
+      .orderBy(['s.service_begin_datetime', 's.ovst_service_time_id']);
+
+    drTime = drTime.map((row) => {
+      const provider_type_code = row.provider_type_code || '';
+      const reference_type = provider_type_code.startsWith('01') ? 'DR' :
+        provider_type_code.startsWith('02') ? 'DENT' :
+          provider_type_code.startsWith('03') ? 'NURSE' : 'LIC';
+
+      return {
+        ...row,
+        stage_code: 'PE',
+        reference_type,
+        time_start: row.doctor_started_at ? dayjs(row.doctor_started_at).format('YYYY-MM-DD HH:mm:ss') : null,
+        time_end: row.doctor_finished_at ? dayjs(row.doctor_finished_at).format('YYYY-MM-DD HH:mm:ss') : null,
+      };
+    });
+
+    // 3. Service Time ตารางรวม --------------------------------------------------------
+    let result = await db('ovst_service_time as v')
+      .leftJoin('kskdepartment as dep', 'v.depcode', 'dep.depcode')
+      .select('v.*', 'dep.department')
+      .whereIn('v.vn', visitNo) // ระบุ v.vn ป้องกัน ambiguous column ใน PgSQL
+      .orderBy('v.service_end_datetime', 'desc');
+
+    let serviceTime = result.map((item: any) => ({
+      vn: item.vn,
+      stage_code: 'SERVICE',
+      clinic_code: item.depcode,
+      clinic_name: item.department,
+      time_start: item.service_begin_datetime,
+      time_end: item.service_end_datetime,
+    }));
+
+    // 4. การจ่ายยา (ย้ายการคำนวณนาทีมาทำใน JS เพื่อเลี่ยง TIMESTAMPDIFF / EXTRACT) --------
+    let rxWaitMinutes = await db('ovst as v')
+      .leftJoin('rx_stat as r', 'r.vn', 'v.vn')
+      .leftJoin(
+        db('ovst_service_time')
+          .select('vn')
+          .count('* as rx_entry_count')
+          .min('service_begin_datetime as rx_entry_at')
+          .whereIn('vn', visitNo)
+          .andWhere('ovst_service_time_type_code', 'OPD-RX-ENTRY')
+          .groupBy('vn')
+          .as('q'),
+        'q.vn',
+        'v.vn'
+      )
+      .select(
+        'v.vn',
+        'q.rx_entry_count',
+        db.raw('CASE WHEN q.rx_entry_count = 1 THEN q.rx_entry_at ELSE NULL END AS rx_entry_at'),
+        'r.review_start_datetime as review_start_at',
+        'r.dispense_datetime as dispense_at'
+      )
+      .whereIn('v.vn', visitNo);
+
+    let drugTime = rxWaitMinutes.map((row) => {
+      const count = Number(row.rx_entry_count || 0);
+      let waitMin: number | null = null;
+
+      if (count === 1 && row.rx_entry_at && row.dispense_at) {
+        const diffSec = dayjs(row.dispense_at).diff(dayjs(row.rx_entry_at), 'second');
+        if (diffSec >= 0) {
+          waitMin = Math.round((diffSec / 60) * 100) / 100;
+        }
+      }
+
+      return {
+        vn: row.vn,
+        stage_code: 'DRUG',
+        order_time: row?.rx_entry_at || null,
+        time_start: row?.review_start_at || row?.rx_entry_at || null,
+        time_end: row.dispense_at || null,
+        rx_wait_minutes: waitMin,
+      };
+    });
+
+    // 5. x-ray, lab, ekg, consult ---------------------------------------------------
+    let investResult = await db('lab_head')
+      .select(
+        'vn',
+        db.raw(`? AS service_type`, ['LAB']),
+        db.raw(`CAST(lab_order_number AS VARCHAR) AS source_id`), // Cast ป้องกัน int vs varchar ใน UNION
+        db.raw(`${combineDateTimeSql('order_date', 'order_time')} AS requested_at`),
+        db.raw(`${combineDateTimeSql('receive_date', 'receive_time')} AS accepted_at`),
+        db.raw(`${nullTimestampSql} AS performed_at`),
+        db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`)
+      )
+      .whereIn('vn', visitNo)
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['XRAY']),
+          db.raw(`CAST(xn AS VARCHAR) AS source_id`),
+          db.raw(`${combineDateTimeSql('request_date', 'request_time')} AS requested_at`),
+          db.raw(`${combineDateTimeSql('accept_date', 'accept_time')} AS accepted_at`),
+          db.raw(`${combineDateTimeSql('examined_date', 'examined_time')} AS performed_at`),
+          db.raw(`${combineDateTimeSql('report_date', 'report_time')} AS reported_at`)
+        )
+          .from('xray_report')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['XRAY']),
+          db.raw(`CAST(ekg_request_id AS VARCHAR) AS source_id`),
+          db.raw(`${combineDateTimeSql('ekg_request_date', 'ekg_request_time')} AS requested_at`),
+          db.raw(`${nullTimestampSql} AS accepted_at`),
+          db.raw(`${nullTimestampSql} AS performed_at`),
+          db.raw(`${combineDateTimeSql('ekg_report_date', 'ekg_report_time')} AS reported_at`)
+        )
+          .from('ekg_request')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['CONS']),
+          db.raw(`CAST(consult_id AS VARCHAR) AS source_id`),
+          db.raw(`${combineDateTimeSql('consult_date', 'consult_time')} AS requested_at`),
+          db.raw(`${nullTimestampSql} AS accepted_at`),
+          db.raw(`${nullTimestampSql} AS performed_at`),
+          db.raw(`${combineDateTimeSql('reply_date', 'reply_time')} AS reported_at`)
+        )
+          .from('doctor_consult')
+          .whereIn('vn', visitNo);
+      })
+      .unionAll(function () {
+        this.select(
+          'vn',
+          db.raw(`? AS service_type`, ['CONS']),
+          db.raw(`CAST(refer_consult_id AS VARCHAR) AS source_id`),
+          db.raw(`ask_datetime AS requested_at`),
+          db.raw(`${nullTimestampSql} AS accepted_at`),
+          db.raw(`${nullTimestampSql} AS performed_at`),
+          db.raw(`answer_datetime AS reported_at`)
+        )
+          .from('refer_consult')
+          .whereIn('vn', visitNo);
+      });
+
+    const investTime = investResult.map((row) => ({
+      ...row,
+      time_start: row.requested_at || row.performed_at || row.reported_at || null,
+      time_end: row.reported_at || null,
+    }));
+
+    // 6. billing / cash -------------------------------------------------------------
+    let cashResult = await db('rcpt_print as r')
+      .leftJoin('rcpt_abort as a', 'a.rcpno', 'r.rcpno')
+      .select(
+        'r.vn',
+        'r.finance_number',
+        'r.rcpno',
+        db.raw(`COALESCE(r.bill_date_time, ${combineDateTimeSql('r.bill_date', 'r.bill_time')}) AS receipt_issued_at`),
+        'r.last_print_datetime',
+        'r.print_count',
+        'r.finance_pay_type_id',
+        'r.cash_amount',
+        'r.qr_amount',
+        'r.credit_card_amount',
+        'r.status',
+        'r.cancel_of_finance_number',
+        db.raw(`(a.rcpno IS NOT NULL) AS has_abort_record`)
+      )
+      .whereIn('r.vn', visitNo)
+      .orderBy(['receipt_issued_at', 'r.finance_number']);
+
+    let billingData = cashResult.map((row) => ({
+      ...row,
+      service_type: 'CASH',
+      // ปรับ boolean ให้เหมือนกัน (MySQL คืน 1/0, PgSQL คืน true/false)
+      has_abort_record: Boolean(row.has_abort_record),
+      time_start: row.receipt_issued_at || null,
+      time_end: row.receipt_issued_at || null,
+    }));
+
+    // 7. รวมข้อมูลและเรียงลำดับตามเวลา (Normalize เป็น Date/Timestamp ก่อนเทียบ) -----------
+    let data = [...serviceTime, ...opdVS, ...drTime, ...drugTime, ...investTime, ...billingData]
+      .map((row) => {
+        const rawCheck = row.time_end || row.time_start || null;
+        return {
+          ...row,
+          time_check: rawCheck ? dayjs(rawCheck).format('YYYY-MM-DD HH:mm:ss') : null,
+        };
+      })
+      .filter((row) => row.time_check !== null)
+      .sort((a, b) => (a.time_check > b.time_check ? 1 : -1));
+
     return data;
   }
 
