@@ -330,8 +330,8 @@ class HisHosxpv3Model {
             .leftJoin('accident_place_type', 'accident_place_type.accident_place_type_id', 'er_nursing_detail.accident_place_type_id')
             .leftJoin('accident_transport_type', 'accident_transport_type.accident_transport_type_id', 'er_nursing_detail.accident_transport_type_id')
             .leftJoin('accident_person_type', 'accident_person_type.accident_person_type_id', 'er_nursing_detail.accident_person_type_id')
-            .leftJoin('clinic', 'ovst.cur_dep', 'clinic.clinic')
-            .select('opdscreen.hn', 'opdscreen.vn as visitno', 'opdscreen.vn as vn', 'opdscreen.vn as seq', 'opdscreen.vstdate as date', 'opdscreen.vstdate as date_serv', 'opdscreen.vsttime as time', 'opdscreen.vsttime as time_serv', 'vn_stat.item_money as price', 'ovst.cur_dep as clinic_local_code', 'clinic.name as clinic_local_name', 'opdscreen.bps as bp_systolic', 'opdscreen.bpd as bp_diastolic', 'opdscreen.pulse as pr', 'opdscreen.rr', 'ovst.vstdate as hdate', 'ovst.vsttime as htime', 'er_nursing_detail.gcs_e', 'er_nursing_detail.gcs_v', 'er_nursing_detail.gcs_m', 'er_nursing_detail.gcs_e as eye', 'er_nursing_detail.gcs_v as verbal', 'er_nursing_detail.gcs_m as motor', 'er_nursing_detail.er_accident_type_id as cause', 'accident_place_type.export_code as apoint', 'accident_transport_type.export_code as injt', 'accident_person_type.export_code as injp', 'er_nursing_detail.accident_airway_type_id as airway', 'er_nursing_detail.accident_alcohol_type_id as risk1', 'er_nursing_detail.accident_drug_type_id as risk2', 'er_nursing_detail.accident_belt_type_id as risk3', 'er_nursing_detail.accident_helmet_type_id as risk4', 'er_nursing_detail.accident_bleed_type_id as blood', 'er_nursing_detail.accident_splint_type_id as splintc', 'er_nursing_detail.accident_splint_type_id as splint', 'er_nursing_detail.accident_fluid_type_id as iv', 'er_nursing_detail.accident_type_1 as br1', 'er_nursing_detail.accident_type_2 as br2', 'er_nursing_detail.accident_type_3 as tinj', 'er_nursing_detail.accident_type_4 as ais1', 'er_nursing_detail.accident_type_5 as ais2', 'er_regist.finish_time as disc_date_er', 'er_emergency_type.export_code as cause_t', 'ipt.ward as wardcode', 'referin.refer_hospcode as htohosp');
+            .leftJoin('kskdepartment as current_department', 'ovst.cur_dep', 'current_department.depcode')
+            .select('opdscreen.hn', 'opdscreen.vn as visitno', 'opdscreen.vn as vn', 'opdscreen.vn as seq', 'opdscreen.vstdate as date', 'opdscreen.vstdate as date_serv', 'opdscreen.vsttime as time', 'opdscreen.vsttime as time_serv', 'vn_stat.item_money as price', 'ovst.cur_dep as clinic_local_code', 'current_department.department as clinic_local_name', 'opdscreen.bps as bp_systolic', 'opdscreen.bpd as bp_diastolic', 'opdscreen.pulse as pr', 'opdscreen.rr', 'ovst.vstdate as hdate', 'ovst.vsttime as htime', 'er_nursing_detail.gcs_e', 'er_nursing_detail.gcs_v', 'er_nursing_detail.gcs_m', 'er_nursing_detail.gcs_e as eye', 'er_nursing_detail.gcs_v as verbal', 'er_nursing_detail.gcs_m as motor', 'er_nursing_detail.er_accident_type_id as cause', 'accident_place_type.export_code as apoint', 'accident_transport_type.export_code as injt', 'accident_person_type.export_code as injp', 'er_nursing_detail.accident_airway_type_id as airway', 'er_nursing_detail.accident_alcohol_type_id as risk1', 'er_nursing_detail.accident_drug_type_id as risk2', 'er_nursing_detail.accident_belt_type_id as risk3', 'er_nursing_detail.accident_helmet_type_id as risk4', 'er_nursing_detail.accident_bleed_type_id as blood', 'er_nursing_detail.accident_splint_type_id as splintc', 'er_nursing_detail.accident_splint_type_id as splint', 'er_nursing_detail.accident_fluid_type_id as iv', 'er_nursing_detail.accident_type_1 as br1', 'er_nursing_detail.accident_type_2 as br2', 'er_nursing_detail.accident_type_3 as tinj', 'er_nursing_detail.accident_type_4 as ais1', 'er_nursing_detail.accident_type_5 as ais2', 'er_regist.finish_time as disc_date_er', 'er_emergency_type.export_code as cause_t', 'ipt.ward as wardcode', 'referin.refer_hospcode as htohosp');
         if (Array.isArray(searchText))
             query.whereIn(column, searchText);
         else
@@ -406,8 +406,8 @@ class HisHosxpv3Model {
             .leftJoin('doctor', 'o.doctor', 'doctor.code')
             .leftJoin('er_nursing_detail as er', 'er.vn', 'o.vn')
             .leftJoin(`spclty`, 'o.spclty', 'spclty.spclty')
-            .leftJoin(`clinic`, 'o.cur_dep', 'clinic.clinic')
-            .leftJoin(`clinic as clinic2`, 'o.main_dep', 'clinic.clinic')
+            .leftJoin('kskdepartment as current_department', 'o.cur_dep', 'current_department.depcode')
+            .leftJoin('kskdepartment as main_department', 'o.main_dep', 'main_department.depcode')
             .leftJoin(`er_regist`, 'er_regist.vn', 'o.vn')
             .leftJoin(`er_emergency_type`, `er_emergency_type.er_emergency_type`, `er_regist.er_emergency_type`)
             .leftJoin(`accident_transport_type`, 'er.accident_transport_type_id', 'accident_transport_type.accident_transport_type_id')
@@ -426,9 +426,9 @@ class HisHosxpv3Model {
             'p.cid as CID', 'p.pname as PRENAME', 'p.fname as FNAME', 'p.lname as LNAME',
             'o.hn as HN', 'o.hn as PID', 'p.sex as SEX', 'p.birthdate as DOB',
             'os.seq_id', 'o.vn', 'o.vn as SEQ', 'o.cur_dep as clinic_local_code',
-            'clinic.name as clinic_local_name', 'spclty.provis_code as clinic_code',
+            'current_department.department as clinic_local_name', 'spclty.provis_code as clinic_code',
             'spclty.name as clinic_name',
-            'o.main_dep as clinic_local_code2', 'clinic2.name as clinic_local_name2',
+            'o.main_dep as clinic_local_code2', 'main_department.department as clinic_local_name2',
             db.raw(`${sqlDate('o.vstdate')} as "DATE_SERV"`),
             db.raw(`${sqlTime('o.vsttime')} as "TIME_SERV"`),
             db.raw(`CASE WHEN v.village_moo <> '0' THEN '1' ELSE '2' END as "LOCATION"`),
