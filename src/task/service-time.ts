@@ -17,7 +17,7 @@ const sendUrl = process.env.NREFER_API_URL || 'https://nrefer.moph.go.th/api/his
 export const opdTimeService = async (date: any = null) => {
   if (!isSendTimeService) {
     console.log(dayjs().format('HH:mm:ss'), 'opdTimeService is disabled by SEND_SERVICE_TIME=false');
-    return false;
+    return { status: 200 };
   }
   date = date || dayjs().subtract(25, 'hours').format('YYYY-MM-DD');
   return opdVisit(date);
@@ -100,16 +100,16 @@ const opdVisit = async (date: any) => {
       }
       const resultSent = await sendMoph(data);
       // console.log(resultSent);
-      return resultSent;
+      return { status: 200, resultSent };
     }
-    return true;
+    return { status: 200 };
   } catch (error: any) {
     console.error('==> opdTimeService', `Error processing OPD visit for date: ${date}`, error);
     sendingError({
       route_name: 'opdTimeService/opdVisit', error_code: error.status || '500',
       error_message: error.message || ''
     });
-    return false;
+    return { status: error?.status || 500, message: error?.message || 'Error processing OPD visit error' };
   }
 
   async function getOpdVisitTimestamp(vn: string[]) {
