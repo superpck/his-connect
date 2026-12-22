@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.erpAdminRequest = exports.updateAlive = exports.sendBedNo = exports.sendWardName = exports.mophErpProcessTask = exports.sendBedOccupancy = void 0;
 const dayjs_1 = __importDefault(require("../utils/dayjs"));
 const moph_refer_1 = require("../middleware/moph-refer");
+const service_time_1 = require("./service-time");
 const hismodel_1 = __importDefault(require("./../routes/his/hismodel"));
 const utils_1 = require("../utils/utils");
 const utils_2 = require("../utils/utils");
@@ -290,6 +291,10 @@ const erpAdminRequest = async () => {
                 else if (row.request_type == 'occupancy') {
                     requestResult = await (0, exports.sendBedOccupancy)();
                     console.log((0, dayjs_1.default)().format('HH:mm:ss'), 'ERP admin request occupancy', requestResult?.statusCode || requestResult?.status || '', requestResult?.message || '');
+                }
+                else if (row.request_type == 'opdservicetime') {
+                    requestResult = await (0, service_time_1.opdTimeService)();
+                    console.log((0, dayjs_1.default)().format('HH:mm:ss'), 'ERP admin request OPD Service time', requestResult?.statusCode || requestResult?.status || '', requestResult?.message || '');
                 }
                 const updateResult = await (0, moph_refer_1.updateAdminRequest)({
                     request_id: row.request_id,
