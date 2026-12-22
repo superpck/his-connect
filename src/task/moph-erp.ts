@@ -1,5 +1,6 @@
 import dayjs from '../utils/dayjs';
 import { sendingToMoph, updateHISAlive, checkAdminRequest, updateAdminRequest, taskFunction, getHospitalConfig, sendingError } from "../middleware/moph-refer";
+import { opdTimeService } from "./service-time";
 import hisModel from './../routes/his/hismodel';
 import { Knex } from 'knex';
 import { getIP } from "../utils/utils";
@@ -299,6 +300,9 @@ export const erpAdminRequest = async () => {
         } else if (row.request_type == 'occupancy') {
           requestResult = await sendBedOccupancy();
           console.log(dayjs().format('HH:mm:ss'), 'ERP admin request occupancy', requestResult?.statusCode || requestResult?.status || '', requestResult?.message || '');
+        } else if (row.request_type == 'opdservicetime') {
+          requestResult = await opdTimeService();
+          console.log(dayjs().format('HH:mm:ss'), 'ERP admin request OPD Service time', requestResult?.statusCode || requestResult?.status || '', requestResult?.message || '');
         }
         const updateResult = await updateAdminRequest({
           request_id: row.request_id,
