@@ -8,12 +8,15 @@
   - ยกเลิกการใช้ Model ISOnline ไปใช้ HIS แทน
   - เพิ่มการส่ง cmi
 
+# 3.11.6
+## Feature
+  - เพิ่มตัวแปร SEND_SERVICE_TIME=true | false ใน config file
+  - แก้ไข sql ของ HIS
+
 # 3.11.5
 ## Feature
   - เพิ่มการส่งข้อมูลระยะเวลาผู้ป่วยนอก
   - ปรับตารางการ select time ของแพทย์ และการจ่ายยา
-  - เพิ่มตัวแปร SEND_SERVICE_TIME=true | false ใน config file
-  - แก้ไข sql ของ HIS
 
 # 3.11.4
 ## Bug fix

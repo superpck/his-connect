@@ -155,7 +155,7 @@
     <header>
       <h1 style="color: darkgreen;">MOPH HIS Connect API</h1>
       <p>API สำหรับเชื่อมต่อ HIS กับระบบต่าง ๆ เช่น nRefer, PHER Plus, MOPH ERP และ MOPH Kiosk</p>
-      <p>เวอร์ชันปัจจุบัน: <span class="version" id="last-version">3.11.5-2026.12.07-1</span></p>
+      <p>เวอร์ชันปัจจุบัน: <span class="version" id="last-version">3.11.5-2026.12.22-1</span></p>
     </header>
 
     <section>
@@ -192,15 +192,19 @@ docker-compose up -d</pre>
 # หรือ
 docker-compose logs -f</pre>
 
-          <h3>5. สั่งให้ his-connect api (docker) หยุดทำงาน (ถ้าต้องการ)</h3>
+          <h3>5. การ update image</h3>
+          <pre>docker compose pull
+docker compose restart</pre>
+
+          <h3>6. สั่งให้ his-connect api (docker) หยุดทำงาน (ถ้าต้องการ)</h3>
           <pre>docker compose down
 # หรือ
 docker-compose down</pre>
 
-          <h3>6. ลบ image file ออกจากเครื่อง (ถ้าต้องการ)</h3>
-          <pre>6.1 หยุดการทำงานของ image his-connect >> docker compose down
-6.2 ตรวจสอบ IMAGE ID ด้วยคำสั่ง >> docker images
-6.3 ลบ image ด้วยคำสั่ง >> docker rmi -f &lt;IMAGE ID&gt;</pre>
+          <h3>7. ลบ image file ออกจากเครื่อง (ถ้าต้องการ)</h3>
+          <pre>7.1 หยุดการทำงานของ image his-connect >> docker compose down
+7.2 ตรวจสอบ IMAGE ID ด้วยคำสั่ง >> docker images
+7.3 ลบ image ด้วยคำสั่ง >> docker rmi -f &lt;IMAGE ID&gt;</pre>
 
           <h3>หมายเหตุ</h3>
           <p>1. script ใน file docker-compose.yml</p>
