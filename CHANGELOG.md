@@ -13,6 +13,7 @@
   - เพิ่มตัวแปร SEND_SERVICE_TIME=true | false ใน config file
   - แก้ไข sql ของ HIS
   - เพิ่มการ request process ในหน้า Admin
+  - รับ request opd service time ให้ process โดยไม่ต้องเวลา
 
 # 3.11.5
 ## Feature
