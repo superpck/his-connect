@@ -752,7 +752,7 @@ export class HisHosxpv4Model {
     const sqlDate = (field) => {
       // Logic เช็คค่าว่างแบบครอบจักรวาล
       const nullCheck = (driver === 'mysql' || driver === 'mysql2')
-        ? `(${field} IS NULL OR ${field} = '' OR CAST(${field} AS CHAR) LIKE '0000-00-00%')`
+        ? `(${field} IS NULL OR CAST(${field} AS CHAR) LIKE '0000-00-00%')`
         : `(${field} IS NULL)`; // PG/MSSQL เป็น Date แท้ ไม่ต้องเช็ค string 0000-00-00
 
       if (driver === 'pg') return `CASE WHEN ${nullCheck} THEN '' ELSE TO_CHAR(${field}, 'YYYY-MM-DD') END`;
