@@ -1,6 +1,6 @@
 services:
   api:
-    image: superpck/his-connect:latest
+    image: audy018/his-connect:mrit
     pull_policy: always
     container_name: his-connect-api
     ports:
