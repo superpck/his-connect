@@ -10,7 +10,7 @@ import { getErrorMessage, getTimestamp, withTimeout } from "./cron/helpers";
 import { logProcessState, processState, updateProcessState } from "./cron/leader";
 import { logJobStatus, runJob } from "./cron/jobRunner";
 import { configureTimingSchedules, logScheduledServices, TimingSchedules } from "./cron/schedule";
-import { opdTimeService } from "./task/service-time";
+import { opdTimeService } from "./task/service-time_old";
 
 const cron = require('node-cron');
 const referCrontab = require('./routes/refer/crontab');
