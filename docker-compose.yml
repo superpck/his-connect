@@ -1,6 +1,6 @@
 services:
   api:
-    image: audy018/his-connect:mrit
+    image: audy018/his-connect:latest
     pull_policy: always
     container_name: his-connect-api
     ports:
