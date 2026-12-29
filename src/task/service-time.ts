@@ -24,7 +24,8 @@ export const opdTimeService = async (date: any = null) => {
   }
   date = date || dayjs().subtract(25, 'hours').format('YYYY-MM-DD');
   console.log('date >>>'+date);
-  return opdVisit('2026-12-25');
+  return opdVisit(date);
+  //return opdVisit('2026-12-25');
 }
 
 const opdVisit = async (date: any) => {
