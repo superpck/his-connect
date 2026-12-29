@@ -14,6 +14,7 @@
   - แก้ไข sql ของ HIS
   - เพิ่มการ request process ในหน้า Admin
   - รับ request opd service time ให้ process โดยไม่ต้องเวลา
+  - แก้ไขข้อผิดพลาด `Incorrect DATE value: ''` ใน `/opd-service` ของ HOSxP v4
 
 # 3.11.5
 ## Feature
