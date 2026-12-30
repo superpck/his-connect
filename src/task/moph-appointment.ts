@@ -6,25 +6,38 @@ import { sendingToMoph, getHospitalConfig, sendingError } from '../middleware/mo
 import hisModel from './../routes/his/hismodel';
 const dbConnection = require('../plugins/db');
 const cacheDbModule = require('../plugins/cache-db');
-const cacheDb = cacheDbModule.default || cacheDbModule;
 let db: Knex = dbConnection('HIS');
 let hospitalConfig: any = null;
+let cacheDb: Knex | null = null;
 let _cacheOk = true; // set to false if better-sqlite3 fails to load
+
+function resolveCacheDb(): Knex | null {
+  if (!_cacheOk) return null;
+  if (!cacheDb) {
+    cacheDb = cacheDbModule.getCacheDb ? cacheDbModule.getCacheDb() : null;
+    if (!cacheDb) {
+      _cacheOk = false;
+    }
+  }
+  return cacheDb;
+}
 
 // สร้างตาราง appointment_sent ถ้ายังไม่มี
 async function createAppointmentTable() {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
-    const hasTable = await cacheDb.schema.hasTable('appointment_sent');
+    const hasTable = await cache.schema.hasTable('appointment_sent');
     if (!hasTable) {
-      await cacheDb.schema.createTable('appointment_sent', (table) => {
+      await cache.schema.createTable('appointment_sent', (table) => {
         table.increments('id').primary();
         table.string('vn', 50).notNullable();
         table.string('clinic', 50).notNullable();
         table.date('date_serv');
         table.date('apdate');
         table.string('hn', 50);
-        table.timestamp('sent_at').defaultTo(cacheDb.fn.now());
+        table.timestamp('sent_at').defaultTo(cache.fn.now());
         table.unique(['vn', 'clinic']);
         table.index(['date_serv']);
       });
@@ -40,9 +53,11 @@ async function createAppointmentTable() {
 // ลบข้อมูลย้อนหลัง 2 วัน
 async function cleanOldRecords() {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
     const twoDaysAgo = dayjs().subtract(2, 'days').format('YYYY-MM-DD');
-    const deleted = await cacheDb('appointment_sent')
+    const deleted = await cache('appointment_sent')
       .where('date_serv', '<', twoDaysAgo)
       .delete();
     if (deleted > 0) {
@@ -56,8 +71,10 @@ async function cleanOldRecords() {
 // ตรวจสอบว่าข้อมูลถูกส่งไปแล้วหรือยัง
 async function isAlreadySent(vn: string, clinic: string): Promise<boolean> {
   if (!_cacheOk) return false;
+  const cache = resolveCacheDb();
+  if (!cache) return false;
   try {
-    const record = await cacheDb('appointment_sent')
+    const record = await cache('appointment_sent')
       .where({ vn, clinic })
       .first();
     return !!record;
@@ -70,8 +87,10 @@ async function isAlreadySent(vn: string, clinic: string): Promise<boolean> {
 // บันทึกประวัติการส่ง
 async function markAsSent(row: any) {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
-    await cacheDb('appointment_sent')
+    await cache('appointment_sent')
       .insert({
         vn: row.seq || row.vn,
         clinic: row.clinic,

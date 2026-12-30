@@ -4,23 +4,36 @@ import { sendingToMoph, getHospitalConfig, sendingError } from '../middleware/mo
 import hisModel from './../routes/his/hismodel';
 const dbConnection = require('../plugins/db');
 const cacheDbModule = require('../plugins/cache-db');
-const cacheDb = cacheDbModule.default || cacheDbModule;
 let db: Knex = dbConnection('HIS');
 let hospitalConfig: any = null;
+let cacheDb: Knex | null = null;
 let _cacheOk = true; // set to false if better-sqlite3 fails to load
+
+function resolveCacheDb(): Knex | null {
+  if (!_cacheOk) return null;
+  if (!cacheDb) {
+    cacheDb = cacheDbModule.getCacheDb ? cacheDbModule.getCacheDb() : null;
+    if (!cacheDb) {
+      _cacheOk = false;
+    }
+  }
+  return cacheDb;
+}
 
 // สร้างตาราง iot_service ถ้ายังไม่มี
 async function createIotServiceTable() {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
-    const hasTable = await cacheDb.schema.hasTable('iot_service');
+    const hasTable = await cache.schema.hasTable('iot_service');
     if (!hasTable) {
-      await cacheDb.schema.createTable('iot_service', (table) => {
+      await cache.schema.createTable('iot_service', (table) => {
         table.increments('id').primary();
         table.string('seq', 50).notNullable().unique();
         table.string('cid', 13);
         table.date('date_serv');
-        table.timestamp('sent_at').defaultTo(cacheDb.fn.now());
+        table.timestamp('sent_at').defaultTo(cache.fn.now());
         table.index(['date_serv']);
         table.index(['sent_at']);
       });
@@ -36,9 +49,11 @@ async function createIotServiceTable() {
 // ลบข้อมูลย้อนหลัง 48 ชั่วโมง
 async function cleanOldRecords() {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
     const twoDaysAgo = dayjs().subtract(48, 'hours').format('YYYY-MM-DD HH:mm:ss');
-    const deleted = await cacheDb('iot_service')
+    const deleted = await cache('iot_service')
       .where('sent_at', '<', twoDaysAgo)
       .delete();
     if (deleted > 0) {
@@ -52,8 +67,10 @@ async function cleanOldRecords() {
 // ตรวจสอบว่าข้อมูลถูกส่งไปแล้วหรือยัง
 async function isAlreadySent(seq: string): Promise<boolean> {
   if (!_cacheOk) return false;
+  const cache = resolveCacheDb();
+  if (!cache) return false;
   try {
-    const record = await cacheDb('iot_service')
+    const record = await cache('iot_service')
       .where({ seq })
       .first();
     return !!record;
@@ -66,8 +83,10 @@ async function isAlreadySent(seq: string): Promise<boolean> {
 // บันทึกประวัติการส่ง
 async function markAsSent(row: any) {
   if (!_cacheOk) return;
+  const cache = resolveCacheDb();
+  if (!cache) return;
   try {
-    await cacheDb('iot_service')
+    await cache('iot_service')
       .insert({
         seq: row.seq,
         cid: row.cid,

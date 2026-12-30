@@ -21,7 +21,7 @@ function isNativeModuleError(error: any): boolean {
     || message.includes('NODE_MODULE_VERSION');
 }
 
-function getCacheDb(): Knex | null {
+export function getCacheDb(): Knex | null {
   if (!cacheAvailable) {
     return null;
   }
